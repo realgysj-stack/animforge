@@ -5,6 +5,7 @@
 .venv/
 __pycache__/
 build/
+demo/
 dist/
 out/
 renders/
