@@ -1,0 +1,683 @@
+/* Code stage for AnimForge Studio: language sidebar, highlighted editor shell,
+   output/validation panel and status bar. Every colour comes from tokens.css;
+   nothing here hardcodes a palette value. */
+
+/* ------------------------------------------------------------------ stage */
+
+.af-code {
+  --af-code-sidebar-w: 220px;
+  --af-code-output-w: 34%;
+  --af-code-status-h: 28px;
+
+  display: grid;
+  grid-template-columns: var(--af-code-sidebar-w) minmax(0, 1fr) minmax(248px, var(--af-code-output-w));
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'toolbar toolbar toolbar'
+    'sidebar editor output'
+    'status status status';
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--af-bg);
+  color: var(--af-text);
+  font-family: var(--af-font-sans);
+}
+
+/* ---------------------------------------------------------------- toolbar */
+
+.af-code__toolbar {
+  grid-area: toolbar;
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-2);
+  flex-wrap: wrap;
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--af-space-2) var(--af-space-3);
+  background: var(--af-bg-elev);
+  border-bottom: 1px solid var(--af-border);
+}
+
+.af-code__toolbar > * {
+  min-width: 0;
+}
+
+/* ---------------------------------------------------------------- sidebar */
+
+.af-code__sidebar {
+  grid-area: sidebar;
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-2);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--af-space-2);
+  background: var(--af-bg-elev);
+  border-right: 1px solid var(--af-border);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ----------------------------------------------------------------- editor */
+
+.af-code__editor {
+  grid-area: editor;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--af-bg-sunken);
+  overflow: hidden;
+}
+
+.af-code__editor:focus-visible {
+  outline: 2px solid var(--af-stage-2);
+  outline-offset: -2px;
+}
+
+/* The textarea itself has no ring of its own; the container carries focus. */
+.af-code__editor:has(.af-editor__input:focus-visible) {
+  outline: 2px solid var(--af-stage-2);
+  outline-offset: -2px;
+}
+
+/* ----------------------------------------------------------------- output */
+
+.af-code__output {
+  grid-area: output;
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-2);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--af-space-2);
+  background: var(--af-bg-elev);
+  border-left: 1px solid var(--af-border);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.af-code__output > * {
+  min-width: 0;
+  flex: none;
+}
+
+/* ----------------------------------------------------------------- status */
+
+.af-code__status {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-3);
+  min-width: 0;
+  min-height: var(--af-code-status-h);
+  padding: 0 var(--af-space-3);
+  background: var(--af-bg-elev);
+  border-top: 1px solid var(--af-border);
+  color: var(--af-text-dim);
+  font-family: var(--af-font-sans);
+  font-size: var(--af-text-xs);
+  line-height: 1.2;
+  overflow: hidden;
+}
+
+.af-code__status > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.af-code__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--af-space-1);
+  flex: none;
+  min-height: 18px;
+  padding: 1px var(--af-space-2);
+  border: 1px solid color-mix(in srgb, var(--af-stage-2) 38%, transparent);
+  border-radius: var(--af-radius-sm);
+  background: color-mix(in srgb, var(--af-stage-2) 14%, transparent);
+  color: var(--af-stage-2);
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-xs);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* -------------------------------------------------------------- lang list */
+
+.af-langlist {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.af-langlist__item {
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-2);
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  padding: var(--af-space-1) var(--af-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--af-radius-sm);
+  background: transparent;
+  color: var(--af-text-dim);
+  font-family: var(--af-font-sans);
+  font-size: var(--af-text-sm);
+  line-height: 1.5;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  transition: background-color var(--af-speed-fast) var(--af-ease),
+    border-color var(--af-speed-fast) var(--af-ease),
+    color var(--af-speed-fast) var(--af-ease);
+}
+
+.af-langlist__item:hover {
+  background: var(--af-surface-2);
+  color: var(--af-text);
+}
+
+.af-langlist__item:focus-visible {
+  outline: none;
+  border-color: var(--af-stage-2);
+  background: var(--af-surface-2);
+  color: var(--af-text);
+  box-shadow: 0 0 0 1px var(--af-stage-2);
+}
+
+.af-langlist__item--active {
+  background: color-mix(in srgb, var(--af-stage-2) 16%, transparent);
+  border-color: color-mix(in srgb, var(--af-stage-2) 46%, transparent);
+  color: var(--af-text);
+}
+
+.af-langlist__item--active:hover {
+  background: color-mix(in srgb, var(--af-stage-2) 22%, transparent);
+}
+
+.af-langlist__meta {
+  flex: none;
+  margin-left: auto;
+  color: var(--af-text-mute);
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-xs);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.af-langlist__item--active .af-langlist__meta {
+  color: var(--af-text-dim);
+}
+
+/* ----------------------------------------------------------------- editor
+   The highlighted <pre> and the textarea must share identical metrics or the
+   caret drifts from the painted text. Both rules below carry the same values
+   on purpose: change them only as a pair. */
+
+.af-editor {
+  --af-editor-pad-y: var(--af-space-3);
+  --af-editor-pad-x: var(--af-space-4);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--af-bg-sunken);
+  color: var(--af-text);
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-sm);
+  line-height: 1.6;
+  -moz-tab-size: 2;
+  tab-size: 2;
+  border-radius: 0;
+}
+
+.af-editor:focus-visible {
+  outline: 2px solid var(--af-stage-2);
+  outline-offset: -2px;
+}
+
+.af-editor__gutter {
+  box-sizing: border-box;
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  min-width: 2.75em;
+  height: 100%;
+  padding: var(--af-space-3) var(--af-space-2) var(--af-space-3) var(--af-space-3);
+  border-right: 1px solid var(--af-border-subtle);
+  background: var(--af-bg-sunken);
+  color: var(--af-text-mute);
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-sm);
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: pre;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.af-editor__gutter .af-editor__line--error {
+  color: var(--af-danger);
+}
+
+.af-editor__scroll {
+  box-sizing: border-box;
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Shared metrics: highlight pre and input textarea. Keep in lockstep. */
+.af-editor__highlight,
+.af-editor__input {
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--af-space-3) var(--af-space-4);
+  border: 0;
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-sm);
+  font-weight: 400;
+  font-style: normal;
+  font-variant-ligatures: none;
+  line-height: 1.6;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-indent: 0;
+  text-align: left;
+  text-transform: none;
+  white-space: pre;
+  overflow-wrap: normal;
+  word-break: normal;
+  -moz-tab-size: 2;
+  tab-size: 2;
+}
+
+.af-editor__highlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: auto;
+  min-width: 100%;
+  height: auto;
+  min-height: 100%;
+  background: transparent;
+  color: var(--af-text);
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.af-editor__input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--af-stage-2);
+  text-decoration: none;
+  resize: none;
+  outline: none;
+  overflow-x: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--af-border-strong) transparent;
+}
+
+.af-editor__input::selection {
+  background: color-mix(in srgb, var(--af-stage-2) 32%, transparent);
+  color: transparent;
+}
+
+.af-editor__input::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+.af-editor__input::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.af-editor__input::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--af-radius-sm);
+  background: var(--af-border-strong);
+  background-clip: content-box;
+}
+
+.af-editor__input::-webkit-scrollbar-thumb:hover {
+  background: var(--af-text-mute);
+  background-clip: content-box;
+}
+
+.af-editor__input::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Selection over the painted highlight stays readable: a translucent tint
+   lets the coloured glyphs underneath remain visible. */
+.af-editor__highlight::selection,
+.af-editor__highlight *::selection {
+  background: color-mix(in srgb, var(--af-stage-2) 32%, transparent);
+  color: inherit;
+}
+
+.af-editor__input::spelling-error {
+  text-decoration: none;
+}
+
+.af-editor__input::grammar-error {
+  text-decoration: none;
+}
+
+.af-editor__line--error {
+  background: color-mix(in srgb, var(--af-danger) 18%, transparent);
+}
+
+/* --------------------------------------------------------- syntax tokens
+   Each token kind gets its own hue on --af-bg-sunken; every colour below
+   clears 4.5:1 against that surface. */
+
+.tok-keyword {
+  color: var(--af-accent-strong);
+}
+
+.tok-string {
+  color: var(--af-ok);
+}
+
+.tok-comment {
+  color: var(--af-text-mute);
+  font-style: italic;
+}
+
+.tok-number {
+  color: var(--af-info);
+}
+
+.tok-type {
+  color: var(--af-stage-2);
+}
+
+.tok-function {
+  color: var(--af-stage-3);
+}
+
+.tok-operator {
+  color: color-mix(in srgb, var(--af-danger) 72%, var(--af-accent));
+}
+
+.tok-punctuation {
+  color: var(--af-text-dim);
+}
+
+/* ------------------------------------------------------------ json editor */
+
+.af-json-editor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-md);
+  background: var(--af-bg-sunken);
+  color: var(--af-text);
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-sm);
+  line-height: 1.6;
+  overflow: hidden;
+}
+
+.af-json-editor > * {
+  min-width: 0;
+}
+
+.af-json-editor textarea {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: var(--af-space-2) var(--af-space-3);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-sm);
+  line-height: 1.6;
+  -moz-tab-size: 2;
+  tab-size: 2;
+  resize: none;
+  outline: none;
+  overflow: auto;
+}
+
+.af-json-editor textarea:focus-visible {
+  outline: 1px solid var(--af-stage-2);
+  outline-offset: -1px;
+}
+
+.af-json-editor__error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--af-space-2);
+  flex: none;
+  padding: var(--af-space-2) var(--af-space-3);
+  border-top: 1px solid color-mix(in srgb, var(--af-danger) 40%, transparent);
+  background: color-mix(in srgb, var(--af-danger) 14%, transparent);
+  color: var(--af-danger);
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-xs);
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+
+/* -------------------------------------------------------------- responsive
+   Below 1100px the output panel moves under the editor; below 820px the whole
+   stage collapses to one column and the language list becomes a strip. */
+
+@media (max-width: 1100px) {
+  .af-code {
+    grid-template-columns: var(--af-code-sidebar-w) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(160px, 36%) auto;
+    grid-template-areas:
+      'toolbar toolbar'
+      'sidebar editor'
+      'output output'
+      'status status';
+  }
+
+  .af-code__output {
+    border-left: 0;
+    border-top: 1px solid var(--af-border);
+  }
+}
+
+@media (max-width: 820px) {
+  .af-code {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) minmax(140px, 32%) auto;
+    grid-template-areas:
+      'toolbar'
+      'sidebar'
+      'editor'
+      'output'
+      'status';
+  }
+
+  .af-code__sidebar {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--af-space-2);
+    padding: var(--af-space-1) var(--af-space-2);
+    border-right: 0;
+    border-bottom: 1px solid var(--af-border);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .af-langlist {
+    flex-direction: row;
+    flex: 0 1 auto;
+    gap: var(--af-space-1);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .af-langlist__item {
+    width: auto;
+    flex: none;
+  }
+
+  .af-langlist__meta {
+    margin-left: var(--af-space-1);
+  }
+
+  .af-editor__highlight,
+  .af-editor__input {
+    padding: var(--af-space-2) var(--af-space-3);
+  }
+
+  .af-editor__gutter {
+    padding: var(--af-space-2) var(--af-space-2) var(--af-space-2) var(--af-space-2);
+  }
+}
+
+/* ------------------------------------------------- language sidebar (stage markup)
+   code/stage.js builds the sidebar from .af-code__lang* nodes rather than the
+   generic .af-langlist component, so these rules mirror the block above for the
+   markup that is actually rendered. */
+
+.af-code__sidebar-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-1);
+  padding: var(--af-space-2) var(--af-space-2) var(--af-space-1);
+  border-bottom: 1px solid var(--af-border);
+}
+
+.af-code__langs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-2);
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--af-space-2);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.af-code__group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.af-code__family {
+  padding: 0 var(--af-space-2) var(--af-space-1);
+  color: var(--af-text-mute);
+  font-size: var(--af-text-xs);
+  font-family: var(--af-font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.af-code__lang {
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-2);
+  width: 100%;
+  min-width: 0;
+  padding: var(--af-space-1) var(--af-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--af-radius-sm);
+  background: transparent;
+  color: var(--af-text-dim);
+  font-family: var(--af-font-sans);
+  font-size: var(--af-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.af-code__lang:hover {
+  background: var(--af-surface-2);
+  color: var(--af-text);
+}
+
+.af-code__lang:focus-visible {
+  outline: none;
+  border-color: var(--af-stage-2);
+  box-shadow: 0 0 0 1px var(--af-stage-2);
+  color: var(--af-text);
+}
+
+.af-code__lang--active {
+  background: color-mix(in srgb, var(--af-stage-2) 16%, transparent);
+  border-color: color-mix(in srgb, var(--af-stage-2) 46%, transparent);
+  color: var(--af-text);
+}
+
+.af-code__lang-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.af-code__lang-ext {
+  flex: none;
+  color: var(--af-text-mute);
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-xs);
+  white-space: nowrap;
+}
+
+.af-code__meta {
+  margin: 0 0 var(--af-space-1);
+  color: var(--af-text-dim);
+  font-family: var(--af-font-sans);
+  font-size: var(--af-text-sm);
+}
+
+.af-code__meta:last-child {
+  color: var(--af-text-mute);
+  font-size: var(--af-text-xs);
+}
