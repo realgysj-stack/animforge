@@ -6,9 +6,9 @@
  * the scene an agent sees after a failed call is the scene it had before.
  *
  * The capabilities table is the single place that describes what the engine can
- * actually do. AnimForge is a 2D signed-distance-field renderer with four layer
- * types and keyframed scalar properties; anything outside that returns an
- * `unsupported` error rather than a plausible-looking no-op.
+ * actually do. AnimForge renders four 2D signed-distance primitives plus a lit
+ * 3D mesh layer, all keyframed; anything outside that returns an `unsupported`
+ * error rather than a plausible-looking no-op.
  */
 
 import { validateScene as validateCompiledScene } from '../compose/compile.js';
@@ -21,10 +21,11 @@ export const VERSION = '2.0.0';
  * src/animforge/scene.py). compile.js keeps them private, so they are repeated
  * here rather than guessed at import time; a mismatch would show up as a
  * validation_failed error on the very next commit. */
-const SHAPES = ['rect', 'ellipse', 'polygon', 'line'];
+const SHAPES = ['rect', 'ellipse', 'polygon', 'line', 'mesh3d'];
 const ANIMATABLE = [
   'x', 'y', 'opacity', 'rotation', 'scale', 'radius',
   'w', 'h', 'rx', 'ry', 'width', 'x1', 'y1', 'x2', 'y2', 'color',
+  'rotX', 'rotY', 'rotZ', 'size',
 ];
 const EASINGS = [
   'linear', 'ease_in', 'ease_out', 'ease_in_out', 'cubic_in', 'cubic_out',
@@ -45,6 +46,7 @@ const GEOMETRY_DEFAULTS = {
   ellipse: { rx: 200, ry: 200 },
   polygon: { scale: 1 },
   line: { width: 4 },
+  mesh3d: { shape: 'cube', size: 220, rotX: 0, rotY: 0, rotZ: 0 },
 };
 
 const LAYER_TYPES = [
@@ -52,6 +54,7 @@ const LAYER_TYPES = [
   { type: 'ellipse', label: 'Ellipse', required: ['rx', 'ry'], optional: [] },
   { type: 'polygon', label: 'Polygon', required: ['points'], optional: ['scale'] },
   { type: 'line', label: 'Line', required: ['x1', 'y1', 'x2', 'y2'], optional: ['width'] },
+  { type: 'mesh3d', label: '3D Mesh', required: ['shape', 'size'], optional: ['rotX', 'rotY', 'rotZ'] },
 ];
 
 const COMMON_LAYER_FIELDS = ['name', 'x', 'y', 'z', 'color', 'opacity', 'rotation'];
@@ -60,12 +63,6 @@ const COMMON_LAYER_FIELDS = ['name', 'x', 'y', 'z', 'color', 'opacity', 'rotatio
  * them. createObject answers these with code `unsupported` instead of calling
  * them invalid arguments, so a caller learns why rather than just "no". */
 const UNSUPPORTED_TYPES = {
-  sphere: 'AnimForge has no 3D layers; every layer is a 2D shape on one canvas plane.',
-  cube: 'AnimForge has no 3D layers; every layer is a 2D shape on one canvas plane.',
-  mesh: 'There is no mesh geometry in AnimForge; shapes are signed-distance primitives.',
-  model: 'There is no 3D model importer; layers are generated 2D shapes.',
-  model3d: 'There is no 3D model importer; layers are generated 2D shapes.',
-  '3d': 'The renderer is a 2D signed-distance-field rasteriser with no depth buffer.',
   camera: 'The scene has no camera; the canvas is fixed and layers move instead.',
   light: 'AnimForge shades flat fills only; there are no lights or lighting models.',
   text: 'Text is not a layer type; the four layer types are rect, ellipse, polygon and line.',
@@ -79,9 +76,9 @@ const UNSUPPORTED_TYPES = {
 
 const UNSUPPORTED_REQUESTS = [
   {
-    request: '3D layers, depth, perspective or a 3D camera',
-    reason: 'AnimForge is a 2D signed-distance-field renderer; the scene has one flat canvas plane and no depth.',
-    suggestion: 'Animate layer x, y, scale and rotation to imply parallax, or use a renderer that supports 3D.',
+    request: '3D model import (OBJ, glTF, STL) or custom meshes',
+    reason: 'The 3D layer generates a fixed set of procedural primitives (cube, sphere, torus, cylinder, pyramid, cone, knot, plane); it cannot load an external mesh file.',
+    suggestion: 'Use a mesh3d layer with the closest built-in primitive, or composite imported geometry outside AnimForge.',
   },
   {
     request: 'Camera moves, zoom shots or a camera rig',
@@ -90,8 +87,8 @@ const UNSUPPORTED_REQUESTS = [
   },
   {
     request: 'Lights, shadows, shading or materials',
-    reason: 'Shapes are filled with a flat colour or rgba value; there is no lighting model.',
-    suggestion: 'Layer semi-transparent shapes in darker or lighter colours to suggest shading, or add a gradient look by stacking bands.',
+    reason: '2D shapes are filled with a flat colour; mesh3d layers use a fixed three-light rig with no user lights or materials.',
+    suggestion: 'Layer semi-transparent shapes to suggest shading, or pick a mesh3d colour and let its built-in lighting do the work.',
   },
   {
     request: 'Gradients or pattern fills',
@@ -110,7 +107,7 @@ const UNSUPPORTED_REQUESTS = [
   },
   {
     request: 'Text layers, font rendering or typography',
-    reason: 'Text is not one of the four layer types (rect, ellipse, polygon, line).',
+    reason: 'Text is not one of the five layer types (rect, ellipse, polygon, line, mesh3d).',
     suggestion: 'Draw text as polygons, or render the typography in another tool and composite the result outside AnimForge.',
   },
   {
@@ -230,7 +227,7 @@ function advice(message) {
     return 'Add at least one shape layer; the engine will not render an empty scene.';
   }
   if (/unknown type/.test(message)) {
-    return 'Use one of the four layer types: rect, ellipse, polygon, line.';
+    return 'Use one of the five layer types: rect, ellipse, polygon, line, mesh3d.';
   }
   if (/needs 'points'/.test(message)) {
     return 'Pass points as an array of 3 or more [x, y] pairs in scene space.';
@@ -407,6 +404,26 @@ function geometryFor(type, args, originX, originY) {
     }
     return { geometry };
   }
+  if (type === 'mesh3d') {
+    const primitives = ['cube', 'sphere', 'torus', 'cylinder', 'pyramid', 'cone', 'knot', 'plane'];
+    const shape = args.shape === undefined ? defaults.shape : args.shape;
+    if (typeof shape !== 'string' || !primitives.includes(shape.toLowerCase())) {
+      return { error: fail('invalid_argument', 'mesh3d shape must be one of: ' + primitives.join(', '), 'shape', 'Pass shape as a primitive name such as cube or torus.') };
+    }
+    geometry.shape = shape.toLowerCase();
+    geometry.size = args.size === undefined ? defaults.size : toNumber(args.size);
+    if (geometry.size === null || geometry.size <= 0) {
+      return { error: fail('invalid_argument', 'mesh3d needs a positive numeric size', 'size', 'Pass size as the mesh radius in scene pixels.') };
+    }
+    for (const key of ['rotX', 'rotY', 'rotZ']) {
+      const value = args[key] === undefined ? 0 : toNumber(args[key]);
+      if (value === null) {
+        return { error: fail('invalid_argument', key + ' must be a number of degrees', key, 'Pass ' + key + ' as degrees; 0 leaves the mesh unrotated.') };
+      }
+      geometry[key] = value;
+    }
+    return { geometry };
+  }
   const geometryKeys = ['x1', 'y1', 'x2', 'y2'];
   const offsets = [-100, 0, 100, 0];
   for (let i = 0; i < geometryKeys.length; i += 1) {
@@ -492,7 +509,7 @@ export function createOperations(deps = {}) {
       return fail('invalid_argument', 'createObject needs an arguments object', 'args', "Call createObject({ type: 'rect' }).");
     }
     if (args.type === undefined) {
-      return fail('invalid_argument', 'createObject needs a layer type', 'type', 'Pass one of: rect, ellipse, polygon, line.');
+      return fail('invalid_argument', 'createObject needs a layer type', 'type', 'Pass one of: rect, ellipse, polygon, line, mesh3d.');
     }
     if (typeof args.type === 'string' && hasOwn(UNSUPPORTED_TYPES, args.type.toLowerCase())) {
       const reason = UNSUPPORTED_TYPES[args.type.toLowerCase()];
@@ -500,7 +517,7 @@ export function createOperations(deps = {}) {
         'unsupported',
         `${repr(args.type)} layers are not supported: ${reason}`,
         'type',
-        'Use rect, ellipse, polygon or line; call capabilities().unsupported for the full list.',
+        'Use rect, ellipse, polygon, line or mesh3d; call capabilities().unsupported for the full list.',
       );
     }
     if (!SHAPES.includes(args.type)) {
@@ -508,7 +525,7 @@ export function createOperations(deps = {}) {
         'invalid_argument',
         `unknown layer type ${repr(args.type)}`,
         'type',
-        'Use one of the four layer types: rect, ellipse, polygon, line.',
+        'Use one of the five layer types: rect, ellipse, polygon, line, mesh3d.',
       );
     }
 

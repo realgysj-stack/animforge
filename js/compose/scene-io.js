@@ -13,7 +13,7 @@ import { compileGraph } from './compile.js';
 const MAX_JSON_BYTES = 8 * 1024 * 1024;
 const JSON_INDENT = 2;
 
-const SHAPE_TYPES = new Set(['rect', 'ellipse', 'polygon', 'line']);
+const SHAPE_TYPES = new Set(['rect', 'ellipse', 'polygon', 'line', 'mesh3d']);
 const LAYER_META_KEYS = new Set(['type', 'name', 'z', 'tracks', 'keyframes', 'easing']);
 
 // Canvas geometry for a converted graph: one column per animated property with
