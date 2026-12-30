@@ -1,12 +1,13 @@
-/* Render cost estimate panel. Figures come from the server's heuristic
-   (/estimate); when that endpoint cannot be reached the same arithmetic runs
-   locally so the panel keeps working offline and says which it used. */
+/* Render cost estimate panel. Figures come from /estimate, which answers from the
+   server or from the in-browser engine depending on the mode; when neither can be
+   reached the same arithmetic runs here and a badge says which one was used. */
 
-import { api, ApiError } from '../core/api.js';
+import { api } from '../core/api.js';
 import { clear, el } from '../core/dom.js';
 import { fmtBytes, fmtDuration, fmtNum } from '../core/format.js';
 import { select, subscribe } from '../core/store.js';
 import { mount as mountEmpty } from '../ui/empty.js';
+import { currentMode, isLocal, looksOffline } from './mode.js';
 
 const DEBOUNCE_MS = 300;
 const STAT_LABELS = ['Frames', 'Output size', 'Megapixels', 'Blur samples', 'Est. time', 'Est. size'];
@@ -100,20 +101,39 @@ function localEstimate(scene, settings) {
   };
 }
 
+/* Only figures the answer actually carries are shown. The browser engine can count
+   frames and pixels but cannot predict encode time, and it reports file size as a
+   range because the encoder decides the bitrate; inventing a single number for
+   either would be a guess presented as a measurement. */
 function statRows(result, settings) {
-  const samples = resolveSamples(settings);
-  const megapixels = Number(result.pixels) / 1e6;
-  return [
-    { label: 'Frames', value: fmtNum(result.frames) },
-    { label: 'Output size', value: fmtNum(result.width) + '\u00d7' + fmtNum(result.height) },
-    { label: 'Megapixels', value: fmtNum(megapixels, megapixels < 10 ? 2 : 1) + ' MP' },
-    {
+  const rows = [];
+  if (result.frames != null) rows.push({ label: 'Frames', value: fmtNum(result.frames) });
+  if (result.width != null && result.height != null) {
+    rows.push({ label: 'Output size', value: fmtNum(result.width) + '\u00d7' + fmtNum(result.height) });
+  }
+  const pixels = numOrNull(result.pixels);
+  if (pixels != null) {
+    const megapixels = pixels / 1e6;
+    rows.push({ label: 'Megapixels', value: fmtNum(megapixels, megapixels < 10 ? 2 : 1) + ' MP' });
+  }
+  const seconds = numOrNull(result.estimated_seconds);
+  if (seconds != null) {
+    const samples = resolveSamples(settings);
+    rows.push({
       label: 'Blur samples',
       value: samples <= 1 ? 'Off' : fmtNum(samples, Number.isInteger(samples) ? 0 : 1),
-    },
-    { label: 'Est. time', value: fmtDuration(result.estimated_seconds) },
-    { label: 'Est. size', value: fmtBytes(result.estimated_bytes) },
-  ];
+    });
+    rows.push({ label: 'Est. time', value: fmtDuration(seconds) });
+  }
+  const bytes = numOrNull(result.estimated_bytes);
+  const low = numOrNull(result.bytes_low);
+  const high = numOrNull(result.bytes_high);
+  if (bytes != null) {
+    rows.push({ label: 'Est. size', value: fmtBytes(bytes) });
+  } else if (low != null && high != null) {
+    rows.push({ label: 'Est. size', value: fmtBytes(low) + '\u2013' + fmtBytes(high) });
+  }
+  return rows;
 }
 
 function statCard(label, value) {
@@ -156,23 +176,45 @@ export function mount(root) {
   let lastScene = scene;
   let lastKey = settingsKey(requestSettings(select('render')));
   let emptyView = null;
-  let offlineBadge = null;
+  let badgeRow = null;
+  let badgeText = null;
   let timer = 0;
   let token = 0;
   let disposed = false;
 
-  function setOffline(offline) {
-    if (offline && !offlineBadge) {
-      offlineBadge = el('div', {}, el('span', {
-        class: 'af-badge af-badge--warn',
-        text: 'offline estimate',
-        title: 'The estimate service is unreachable; these numbers come from the local heuristic.',
-      }));
-      panel.insertBefore(offlineBadge, body);
-    } else if (!offline && offlineBadge) {
-      offlineBadge.remove();
-      offlineBadge = null;
+  /* The badge says where the numbers came from: the browser engine that the API
+     reported, or the local arithmetic standing in for an unreachable service. */
+  const BADGES = {
+    local: {
+      label: 'in-browser estimate',
+      tone: 'af-badge--info',
+      title: 'These numbers come from the render engine running in this browser.',
+    },
+    browser: {
+      label: 'offline estimate',
+      tone: 'af-badge--warn',
+      title: 'The estimate service is unreachable; these numbers come from the local heuristic.',
+    },
+  };
+
+  function setBadge(source) {
+    const badge = source ? BADGES[source] : null;
+    if (!badge) {
+      if (badgeRow) {
+        badgeRow.remove();
+        badgeRow = null;
+        badgeText = null;
+      }
+      return;
     }
+    if (!badgeRow) {
+      badgeText = el('span', { class: 'af-badge ' + badge.tone, text: badge.label });
+      badgeRow = el('div', {}, badgeText);
+      panel.insertBefore(badgeRow, body);
+    }
+    badgeText.textContent = badge.label;
+    badgeText.className = 'af-badge ' + badge.tone;
+    badgeText.title = badge.title;
   }
 
   function resetBody() {
@@ -183,17 +225,22 @@ export function mount(root) {
     clear(body);
   }
 
-  function showStats(result, settings, offline) {
+  function showStats(result, settings, source) {
     resetBody();
-    setOffline(offline);
+    setBadge(source);
     const grid = el('div', { class: 'af-estimate__grid' });
     for (const row of statRows(result, settings)) grid.append(statCard(row.label, row.value));
     body.append(grid);
+    /* The in-browser engine explains its own limits (why the size is a range, that
+       no encoder timing exists); repeating that beats paraphrasing it. */
+    if (source === 'local' && result.note) {
+      body.append(el('p', { class: 'af-hint', text: String(result.note) }));
+    }
   }
 
   function showLoading() {
     resetBody();
-    setOffline(false);
+    setBadge(null);
     const grid = el('div', { class: 'af-estimate__grid', 'aria-busy': 'true' });
     for (const label of STAT_LABELS) grid.append(statCard(label, '\u2026'));
     body.append(grid, el('p', { class: 'af-hint', role: 'status', text: 'Estimating render cost\u2026' }));
@@ -201,7 +248,7 @@ export function mount(root) {
 
   function showError(message) {
     resetBody();
-    setOffline(false);
+    setBadge(null);
     const retry = el('button', {
       type: 'button',
       class: 'af-btn af-btn--sm',
@@ -217,7 +264,7 @@ export function mount(root) {
 
   function showEmpty() {
     resetBody();
-    setOffline(false);
+    setBadge(null);
     emptyView = mountEmpty(body, {
       title: 'No scene yet',
       message: 'Build or import a scene and its render cost will be estimated here.',
@@ -240,21 +287,32 @@ export function mount(root) {
     try {
       const result = await api.estimate(payload);
       if (disposed || myToken !== token) return;
+      /* The browser engine answers a refusal as a resolved value, so read its
+         reason rather than reporting a malformed response. */
+      if (result && result.ok === false) {
+        const refusal = result.error && (result.error.message || result.error.code);
+        showError(refusal ? String(refusal) : 'The estimate could not be calculated.');
+        return;
+      }
       if (!result || !Number.isFinite(Number(result.pixels))) {
         showError('The estimate response was not in the expected shape.');
         return;
       }
-      showStats(result, settings, false);
+      // The API client reports 'local' when the in-browser engine answered.
+      showStats(result, settings, result.mode === 'local' || isLocal() ? 'local' : null);
     } catch (err) {
       if (disposed || myToken !== token) return;
-      if (err instanceof ApiError) {
-        showError(err.message);
+      /* A server that answers with a real error keeps its message; an unreachable
+         or static-hosted service gets the same arithmetic computed here, labelled
+         so nobody mistakes it for a server figure. */
+      if (currentMode() === 'server' || !looksOffline(err)) {
+        showError(err && err.message ? String(err.message) : 'The estimate request failed.');
         return;
       }
       try {
-        showStats(localEstimate(scene, settings), settings, true);
+        showStats(localEstimate(scene, settings), settings, 'browser');
       } catch {
-        showError('This scene cannot be estimated offline; it needs numeric size, fps and duration.');
+        showError('This scene cannot be estimated in the browser; it needs numeric size, fps and duration.');
       }
     }
   }

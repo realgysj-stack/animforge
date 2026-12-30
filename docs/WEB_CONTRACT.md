@@ -43,6 +43,11 @@ web/
   styles/code.css
   styles/render.css
   styles/responsive.css
+  styles/preview-live.css
+  styles/review.css
+  styles/agent.css
+  styles/templates.css
+  styles/device.css
   js/app.js                  (given: shell, routing, mounting)
   js/core/bus.js             (given)
   js/core/store.js           (given)
@@ -73,6 +78,7 @@ web/
   js/compose/inspector.js
   js/compose/compile.js
   js/compose/preview.js
+  js/compose/templates.js
   js/compose/gizmo.js
   js/compose/hit-test.js
   js/compose/timeline.js
@@ -90,6 +96,7 @@ web/
   js/code/json-editor.js
   js/code/validate.js
   js/render/stage.js
+  js/render/mode.js
   js/render/toolbar.js
   js/render/settings.js
   js/render/estimate.js
@@ -100,6 +107,11 @@ web/
   js/render/targets.js
   js/render/report.js
   js/render/history.js
+  js/preview/live.js
+  js/review/notes.js
+  js/review/panel.js
+  js/agent/operations.js
+  js/agent/panel.js
 ```
 
 `(given)` files are frozen: read them, never edit them.

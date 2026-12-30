@@ -1,0 +1,210 @@
+/* Device and container adaptation for the panels added around the three stages:
+   the live preview (`af-live-*`), review and annotation (`af-review-*`), agent
+   control centre (`af-agent-*`) and template picker (`af-templates-*`).
+
+   Those blocks are authored in their own files, so nothing here may assume a
+   particular internal structure: it would break the moment a panel gains or
+   loses a wrapper. Every rule is therefore container-agnostic — it keys off the
+   block prefix and a small set of conventional element suffixes (`__toolbar`,
+   `__list`, `__label` and friends), sets only properties that are safe to apply
+   at any depth, and never touches a layout decision a block makes for itself.
+
+   `:where()` keeps the structural defaults at zero specificity on purpose: a
+   block that styles the same element always wins, and these declarations only
+   describe what should happen when it has no opinion. The two exceptions are
+   documented where they appear (touch targets, which must beat a block's own
+   smaller minimum, and the reduced-motion reset, which must beat its
+   transitions).
+
+   Load order: this file is linked last, after tokens, base, the stage
+   stylesheets and responsive.css, so it can adjust anything above it. */
+
+/* A flex or grid item's automatic minimum size is the width of its widest
+   unbreakable line, which is how a long note, code sample or file name forces a
+   whole panel sideways. Allowing every panel element to shrink removes that
+   cause once, at any nesting depth. */
+:where(
+  [class*='af-live'],
+  [class*='af-review'],
+  [class*='af-agent'],
+  [class*='af-templates']
+) {
+  min-width: 0;
+}
+
+/* Panel roots default to a single column that can shrink vertically: a fixed
+   header or toolbar, a body that takes the leftover space, an optional footer.
+   Blocks that lay themselves out differently simply override this. */
+:where(.af-live, .af-review, .af-agent, .af-templates) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Bars wrap instead of pushing their row wider than the panel: toolbars with
+   many buttons, headers with a title plus actions, and the meta rows that sit
+   under a viewport all follow the same rule. `flex-wrap` is inert on a grid or
+   block box, so the selector costs nothing when a block uses another display. */
+:where(
+  [class*='af-live'],
+  [class*='af-review'],
+  [class*='af-agent'],
+  [class*='af-templates']
+)
+  :where(
+    [class$='__toolbar'],
+    [class$='__controls'],
+    [class$='__actions'],
+    [class$='__head'],
+    [class$='__header'],
+    [class$='__meta'],
+    [class$='__footer'],
+    [class$='__bar'],
+    [class$='__row']
+  ) {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* Collections scroll inside themselves rather than growing the panel. Both axes
+   stay available so a horizontal chip strip keeps scrolling sideways instead of
+   being clipped, and containing the overscroll stops a flick at the end of a
+   list from scrolling the page behind it. */
+:where(
+  [class*='af-live'],
+  [class*='af-review'],
+  [class*='af-agent'],
+  [class*='af-templates']
+)
+  :where(
+    [class$='__list'],
+    [class$='__items'],
+    [class$='__feed'],
+    [class$='__results'],
+    [class$='__notes'],
+    [class$='__log'],
+    [class$='__tracks']
+  ) {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* Regions that hold rich content keep their own scrolling behaviour but must
+   still be shrinkable, or a wide child widens them. */
+:where(
+  [class*='af-live'],
+  [class*='af-review'],
+  [class*='af-agent'],
+  [class*='af-templates']
+)
+  :where(
+    [class$='__body'],
+    [class$='__content'],
+    [class$='__main'],
+    [class$='__scroll']
+  ) {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Text that arrives from user data (comment bodies, template blurbs, region
+   names) breaks mid-token when it has to instead of overflowing. */
+:where(
+  [class*='af-live'],
+  [class*='af-review'],
+  [class*='af-agent'],
+  [class*='af-templates']
+)
+  :where(
+    [class$='__label'],
+    [class$='__text'],
+    [class$='__title'],
+    [class$='__name'],
+    [class$='__note'],
+    [class$='__message'],
+    [class$='__value'],
+    [class$='__desc'],
+    [class$='__blurb']
+  ) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Narrow screens: card and tile grids inside these panels stack into one column
+   rather than compressing cards below a readable width. A block that is not a
+   grid ignores the declaration. */
+@media (max-width: 640px) {
+  :where(
+    [class*='af-live'],
+    [class*='af-review'],
+    [class*='af-agent'],
+    [class*='af-templates']
+  )
+    :where(
+      [class$='__grid'],
+      [class$='__cards'],
+      [class$='__tiles'],
+      [class$='__columns']
+    ) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Touch sizing. These selectors are deliberately specific: a block that sets
+   its own 32px minimum must be beaten, or the target stays too small under a
+   thumb. 44px is the practical floor. Checkboxes, radios and range inputs keep
+   their own geometry (stretching a tick box to 44px looks broken, and its
+   label already carries the tap area). */
+@media (pointer: coarse) {
+  :is(
+      [class*='af-live'],
+      [class*='af-review'],
+      [class*='af-agent'],
+      [class*='af-templates']
+    )
+    :is(button, [role='button'], select, textarea, a[href]),
+  :is(
+      [class*='af-live'],
+      [class*='af-review'],
+      [class*='af-agent'],
+      [class*='af-templates']
+    )
+    input:not([type='checkbox']):not([type='radio']):not([type='range']) {
+    min-height: 44px;
+  }
+
+  :is(
+      [class*='af-live'],
+      [class*='af-review'],
+      [class*='af-agent'],
+      [class*='af-templates']
+    )
+    :is(button, [role='button']) {
+    min-width: 44px;
+  }
+}
+
+/* Reduced motion inside these panels. The stage-level reset in responsive.css
+   covers the studio chrome; this covers the panels, which carry their own hover
+   transitions and pulse animations. Zero specificity is not an option here —
+   the reset has to beat those declarations, so plain selectors are used. */
+@media (prefers-reduced-motion: reduce) {
+  :is(
+      [class*='af-live'],
+      [class*='af-review'],
+      [class*='af-agent'],
+      [class*='af-templates']
+    ),
+  :is(
+      [class*='af-live'],
+      [class*='af-review'],
+      [class*='af-agent'],
+      [class*='af-templates']
+    )
+    * {
+    animation: none;
+    transition: none;
+  }
+}

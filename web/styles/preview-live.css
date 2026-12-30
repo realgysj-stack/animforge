@@ -1,0 +1,221 @@
+/* Live preview panel: a letterboxed canvas viewport over real transport controls.
+   Owns only the `af-live` block; colours and spacing come from tokens.css so the
+   panel matches the stage around it. */
+
+.af-live {
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-3);
+  min-width: 0;
+  height: 100%;
+  padding: var(--af-space-3);
+  background: var(--af-bg-elev);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-md);
+  color: var(--af-text);
+  font-family: var(--af-font-sans);
+  font-size: var(--af-text-sm);
+}
+
+.af-live__viewport {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 168px;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--af-bg-sunken);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-sm);
+}
+
+.af-live__canvas {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.af-live__canvas canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.af-live__empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: var(--af-space-4);
+  background: var(--af-bg-sunken);
+  color: var(--af-text-mute);
+  font-size: var(--af-text-sm);
+  text-align: center;
+}
+
+.af-live__empty[hidden] {
+  display: none;
+}
+
+.af-live__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--af-space-2);
+  min-width: 0;
+}
+
+.af-live__transport,
+.af-live__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--af-space-2);
+  min-width: 0;
+}
+
+.af-live__transport {
+  flex: 1 1 auto;
+}
+
+.af-live__meta {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+
+.af-live__scrub {
+  display: flex;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.af-live__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0 var(--af-space-2);
+  background: var(--af-surface);
+  border: 1px solid var(--af-border-strong);
+  border-radius: var(--af-radius-sm);
+  color: var(--af-text);
+  font: inherit;
+  font-family: var(--af-font-sans);
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--af-speed-fast) var(--af-ease),
+    border-color var(--af-speed-fast) var(--af-ease),
+    color var(--af-speed-fast) var(--af-ease);
+}
+
+.af-live__btn:hover:not(:disabled) {
+  background: var(--af-surface-2);
+  border-color: var(--af-accent);
+  color: var(--af-accent-strong);
+}
+
+.af-live__btn:focus-visible {
+  outline: none;
+  box-shadow: var(--af-focus);
+}
+
+.af-live__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.af-live__btn--play {
+  min-width: 4.25rem;
+  font-weight: 600;
+}
+
+.af-live__btn--save {
+  color: var(--af-text-dim);
+}
+
+/* Loop is a toggle: the pressed state needs to be visible without relying on
+   hover alone. */
+.af-live__btn--on {
+  background: var(--af-accent-soft);
+  border-color: var(--af-accent);
+  color: var(--af-accent-strong);
+}
+
+.af-live__select {
+  min-height: 2rem;
+  padding: 0 var(--af-space-2);
+  background: var(--af-surface);
+  border: 1px solid var(--af-border-strong);
+  border-radius: var(--af-radius-sm);
+  color: var(--af-text);
+  font: inherit;
+  font-family: var(--af-font-sans);
+}
+
+.af-live__select:focus-visible {
+  outline: none;
+  box-shadow: var(--af-focus);
+}
+
+.af-live__range {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--af-accent);
+  background: transparent;
+  cursor: pointer;
+}
+
+.af-live__range:focus-visible {
+  outline: none;
+  box-shadow: var(--af-focus);
+  border-radius: var(--af-radius-sm);
+}
+
+.af-live__range:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.af-live__time {
+  color: var(--af-text-dim);
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.af-live__note {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--af-text-mute);
+  font-size: var(--af-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .af-live {
+    padding: var(--af-space-2);
+  }
+
+  .af-live__meta {
+    justify-content: flex-start;
+  }
+
+  .af-live__note {
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-live__btn {
+    transition: none;
+  }
+}

@@ -176,6 +176,30 @@
     min-height: 320px;
   }
 
+  /* The stage renders a language list of 24 entries, not the generic langlist
+     component. Left as a row it stacks every language into one tall column and
+     pushes the editor out of reach, so it keeps a column shape but is capped:
+     the search head stays put and the list scrolls inside it. */
+  .af-code__sidebar {
+    max-height: 38vh;
+    flex-direction: column;
+    align-items: stretch;
+    overflow: hidden;
+  }
+
+  .af-code__langs {
+    min-width: 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  /* The head carries the filter field, so it keeps its height while the list
+     below absorbs the compression. */
+  .af-code__sidebar-head {
+    flex: none;
+  }
+
   /* Wide tables scroll inside their panel rather than widening the page. */
   .af-panel__body {
     min-width: 0;
@@ -212,6 +236,21 @@
   .app-header button,
   .stage-nav__btn {
     min-width: 32px;
+  }
+
+  /* Overlay and geometry-driven controls opt out of the blanket minimum above:
+     keyframe diamonds, split handles, tree carets and tick boxes are sized and
+     positioned by exact pixels, so a 32px floor stretches them out of place
+     (a keyframe cap would hang below its lane and a split handle would eat the
+     pane it divides). */
+  .stage .af-key,
+  .stage .af-split__handle,
+  .stage .af-tree__toggle,
+  .stage input[type='checkbox'],
+  .stage input[type='radio'],
+  .stage input[type='range'] {
+    min-width: 0;
+    min-height: 0;
   }
 }
 
@@ -253,11 +292,87 @@
     gap: var(--af-space-1);
   }
 
+  /* A long path or codec name must wrap inside the row rather than widen the
+     whole side rail, so the cells are allowed to shrink below their content. */
+  .af-report__row > *,
+  .af-target-card__header > * {
+    min-width: 0;
+  }
+
   .af-report__row > :last-child {
     text-align: start;
   }
 
   .af-target-card {
     padding: var(--af-space-2);
+  }
+}
+
+/* Phone portrait (360px and up). The header is the tightest row in the shell:
+   brand mark, three stage tabs and the status pill share one 52px bar, and the
+   token gaps alone consume most of the spare width, so they tighten before
+   anything has to be clipped. */
+@media (max-width: 420px) {
+  .app-header {
+    gap: var(--af-space-2);
+    padding-inline: var(--af-space-2);
+  }
+
+  .app-brand {
+    gap: var(--af-space-1);
+  }
+
+  .stage-nav__btn {
+    padding-inline: var(--af-space-1);
+  }
+
+  .af-modal-backdrop {
+    padding: var(--af-space-3);
+  }
+}
+
+/* Coarse pointers (phones, tablets, touch laptops): the 32px floor above is a
+   mouse-sized target. Real controls get a 44px minimum, which is the smallest
+   size that works reliably under a thumb. Overlay graphics that are dragged
+   rather than tapped are deliberately left alone. */
+@media (pointer: coarse) {
+  .af-btn,
+  .af-tab,
+  .af-menu__item,
+  .af-tree__item,
+  .af-palette__item,
+  .af-code__lang,
+  .af-langlist__item,
+  .af-target-card,
+  .stage-nav__btn {
+    min-height: 44px;
+  }
+
+  .af-btn--icon {
+    min-width: 44px;
+  }
+}
+
+/* Reduced motion. base.css asks every element for near-zero durations, but that
+   reset is a universal selector, so any class-level transition or animation
+   shorthand wins over it. components.css and layout.css already restate the
+   reset for their own blocks; the stage blocks below were left out, so the
+   rules here close that gap and no decorative motion survives the preference.
+   State still changes, only instantly. */
+@media (prefers-reduced-motion: reduce) {
+  .af-palette__item,
+  .af-node,
+  .af-node__port,
+  .af-edge,
+  .af-key,
+  .af-target-card,
+  .af-progress__fill,
+  .af-langlist__item {
+    transition: none;
+    animation: none;
+  }
+
+  .af-progress__fill::after {
+    animation: none;
   }
 }

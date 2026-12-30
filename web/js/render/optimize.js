@@ -10,6 +10,7 @@ import { fmtDuration, fmtNum } from '../core/format.js';
 import { mount as mountField } from '../ui/field.js';
 import { mount as mountTable } from '../ui/table.js';
 import { mount as mountEmpty } from '../ui/empty.js';
+import { currentMode, looksOffline } from './mode.js';
 
 const DEBOUNCE_MS = 300;
 // decimal megabytes, the unit optimize.py uses for max_mb and plan.mb
@@ -295,23 +296,11 @@ export function mount(target, opts = {}) {
     });
   }
 
-  function showError(error) {
-    clearStatus();
-    clearResult();
-    const offline = !(error instanceof ApiError);
-    const title = offline ? 'Export advisor offline' : 'Could not load export advice';
+  /* One status block serves both a failed request and a refusal; only the words and
+     the live-region politeness differ. */
+  function statusBlock(title, role, fill) {
     const text = el('p', { class: 'af-optimize__error-msg' });
-    if (offline) {
-      text.append(
-        'The AnimForge API is not reachable, so no recommendation can be calculated. '
-          + 'Start it with ',
-        el('code', { class: 'af-mono', text: 'animforge web' }),
-        ', then retry.',
-      );
-    } else {
-      text.textContent = errorMessage(error);
-    }
-
+    fill(text);
     const retry = el('button', { class: 'af-btn af-btn--sm', type: 'button', text: 'Retry' });
     statusDisposers.push(on(retry, 'click', () => {
       if (timer) {
@@ -321,11 +310,43 @@ export function mount(target, opts = {}) {
       // An offline panel has to re-ask for the target list as well as the plan.
       void load();
     }));
-
-    statusSlot.append(el('div', { class: 'af-optimize__error', role: 'alert' },
+    statusSlot.append(el('div', { class: 'af-optimize__error', role },
       el('p', { class: 'af-optimize__error-title', text: title }),
       text,
       el('div', { class: 'af-optimize__error-actions' }, retry)));
+  }
+
+  function showBlocked(message) {
+    clearStatus();
+    clearResult();
+    statusBlock('Export advice needs the server', 'status', (text) => {
+      text.textContent = message;
+    });
+  }
+
+  function showError(error) {
+    clearStatus();
+    clearResult();
+    const mode = currentMode();
+    /* A real API answer keeps its own message; an unreachable or static-hosted
+       service is explained, because its 404 text says nothing about exporting. */
+    const offline = looksOffline(error) && mode !== 'server';
+    const title = offline ? 'Export advisor offline' : 'Could not load export advice';
+    statusBlock(title, 'alert', (text) => {
+      if (offline && mode === 'local') {
+        text.textContent = 'The in-browser engine could not work out an export plan for this '
+          + 'scene. Rendering and downloading still work from the settings.';
+      } else if (offline) {
+        text.append(
+          'The AnimForge API is not reachable, so no recommendation can be calculated. '
+            + 'Start it with ',
+          el('code', { class: 'af-mono', text: 'animforge web' }),
+          ', then retry.',
+        );
+      } else {
+        text.textContent = errorMessage(error);
+      }
+    });
   }
 
   function factList(rows) {
@@ -494,6 +515,14 @@ export function mount(target, opts = {}) {
       const payload = await api.optimize(body_);
       await ensurePresets();
       if (disposed || request !== ticket) return;
+      /* The browser engine reports "no optimiser here" as a resolved refusal with a
+         reason; show that reason instead of pretending the request failed. */
+      if (payload && payload.ok === false) {
+        const refusal = payload.error && (payload.error.message || payload.error.code);
+        showBlocked(refusal ? String(refusal)
+          : 'The in-browser engine has no export optimiser.');
+        return;
+      }
       if (!payload || !payload.recommended || typeof payload.recommended !== 'object') {
         throw new ApiError('The advisor returned no recommended plan.', 0, null);
       }

@@ -88,13 +88,13 @@ class FileMapContract(unittest.TestCase):
 
     def test_index_links_contract_stylesheets(self):
         styles = [p for p in file_map() if p.startswith("web/styles/") and p.endswith(".css")]
-        self.assertEqual(len(styles), 8, "contract section 2 must name eight stylesheets")
+        self.assertEqual(len(styles), 13, "contract section 2 must name thirteen stylesheets")
         self.assertTrue((WEB / "index.html").exists(), "web/index.html is missing")
         html = (WEB / "index.html").read_text(encoding="utf-8")
         links = [tag for tag in re.findall(r"<link\b[^>]*>", html) if 'rel="stylesheet"' in tag]
         hrefs = [re.search(r'href="([^"]+)"', tag).group(1) for tag in links]
-        self.assertEqual(len(hrefs), 8, "index.html must link exactly eight stylesheets")
-        self.assertEqual(len(set(hrefs)), 8, "index.html links the same stylesheet twice")
+        self.assertEqual(len(hrefs), 13, "index.html must link exactly thirteen stylesheets")
+        self.assertEqual(len(set(hrefs)), 13, "index.html links the same stylesheet twice")
         self.assertEqual(sorted("web/" + href.lstrip("./") for href in hrefs), sorted(styles))
 
 

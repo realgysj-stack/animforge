@@ -8,6 +8,7 @@ import { clear, el, frag } from '../core/dom.js';
 import { fmtNum } from '../core/format.js';
 import { select, setPath, subscribe } from '../core/store.js';
 import { mount as mountEmpty } from '../ui/empty.js';
+import { currentMode, looksOffline } from './mode.js';
 
 function asText(value) {
   return value == null ? '' : String(value);
@@ -39,6 +40,17 @@ function targetsFrom(payload) {
       ? payload.targets
       : [];
   return list.map(normaliseTarget).filter((target) => target.id !== '');
+}
+
+/* Delivery presets live on the API. A static host answers /delivery with 404
+   HTML, so that text is replaced with the reason a target list is missing. */
+function errorText(err) {
+  if (looksOffline(err) && currentMode() !== 'server') {
+    return 'Delivery targets come from the AnimForge API, which is not running here. '
+      + 'Renders and downloads still work in this browser; start the API with animforge web '
+      + 'to pick a delivery target.';
+  }
+  return err && err.message ? String(err.message) : 'Request failed.';
 }
 
 function capsText(target) {
@@ -222,8 +234,7 @@ export function mount(root) {
     } catch (err) {
       if (disposed || current !== token) return;
       targets = [];
-      const message = err && err.message ? err.message : 'Request failed.';
-      showError(message);
+      showError(errorText(err));
     }
   }
 

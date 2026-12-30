@@ -5,7 +5,7 @@ import { bus } from '../core/bus.js';
 import { getState, setState, subscribe } from '../core/store.js';
 import { el, clear } from '../core/dom.js';
 import { fmtBytes, fmtDuration, fmtNum } from '../core/format.js';
-import { api, ApiError } from '../core/api.js';
+import { api } from '../core/api.js';
 import { mount as mountToolbar } from './toolbar.js';
 import { mount as mountSettings } from './settings.js';
 import { mount as mountEstimate } from './estimate.js';
@@ -15,6 +15,10 @@ import { mount as mountOptimize } from './optimize.js';
 import { mount as mountFormats } from './formats.js';
 import { mount as mountTargets } from './targets.js';
 import { mount as mountHistory } from './history.js';
+import { downloadBlob } from './report.js';
+import { currentMode, isLocal, looksOffline } from './mode.js';
+import { mount as mountLive } from '../preview/live.js';
+import { mount as mountReview } from '../review/panel.js';
 
 const CONTAINERS = ['toolbar', 'settings', 'main', 'side', 'history'];
 const SETTING_KEYS = ['preset', 'format', 'backend', 'scale', 'mb', 'crf', 'fps', 'jobs', 'out', 'target'];
@@ -28,8 +32,39 @@ const num = (value, fallback = null) => {
 };
 const messageOf = (err) => (!err ? 'Unknown error' : (err.message ? String(err.message) : String(err)));
 const toast = (kind, message) => bus.emit('toast', { kind, message });
-const offlineHint = (err) => (!err || err.name === 'TypeError' || (err instanceof ApiError && !err.status)
+const offlineHint = (err) => (looksOffline(err) && !isLocal()
   ? ' The AnimForge API is offline; start it with: animforge web.' : '');
+
+/* A finished render only has a file to hand over when the engine produced one. */
+function blobOf(job) {
+  if (!job || typeof Blob === 'undefined') return null;
+  const result = job.result && typeof job.result === 'object' ? job.result : null;
+  const candidate = (result && result.blob) || job.blob || null;
+  return candidate instanceof Blob ? candidate : null;
+}
+
+function fileNameOf(job) {
+  const result = job && job.result && typeof job.result === 'object' ? job.result : {};
+  const name = result.out || result.output || result.path || '';
+  if (name) return String(name);
+  return 'animforge-render.' + String((job && job.format) || 'bin');
+}
+
+/* Formats this page can export itself, taken from the encoder catalogue the
+   browser engine reports. */
+function formatNames(payload) {
+  const list = Array.isArray(payload)
+    ? payload
+    : payload && Array.isArray(payload.encoders) ? payload.encoders : [];
+  const names = [];
+  for (const row of list) {
+    if (!row || row.format == null) continue;
+    if (row.available === false) continue;
+    const name = String(row.format).toUpperCase();
+    if (names.indexOf(name) === -1) names.push(name);
+  }
+  return names;
+}
 
 /* One submodule failing must not take the stage down; the rest stays usable. */
 function call(handle, name, ...args) {
@@ -70,7 +105,13 @@ export function mount(root) {
   const clearBtn = el('button', { type: 'button', class: 'af-btn af-btn--ghost af-btn--sm', text: 'Clear', on: { click: () => clearQueue() } });
   const notice = el('div', { class: 'af-render__notice' });
   const progressSlot = el('div'); const estimateSlot = el('div');
-  parts.main.append(summary, notice, progressSlot, estimateSlot, panel('Queue', queueList, clearBtn));
+  /* Live preview sits above the queue so the scene being rendered is visible
+     while settings are chosen; the review panel sits under it so a note can be
+     pinned on the exact frame that looks wrong. */
+  const liveSlot = el('div');
+  const reviewSlot = el('div');
+  parts.main.append(liveSlot, summary, notice, progressSlot, estimateSlot,
+    panel('Queue', queueList, clearBtn), reviewSlot);
 
   const optimizeSlot = el('div'); const formatsSlot = el('div'); const targetsSlot = el('div');
   parts.side.append(optimizeSlot, formatsSlot, targetsSlot);
@@ -83,6 +124,14 @@ export function mount(root) {
   const formats = safeMount(mountFormats, formatsSlot);
   const targets = safeMount(mountTargets, targetsSlot);
   const history = safeMount(mountHistory, parts.history);
+  const live = safeMount(mountLive, liveSlot);
+  /* The review overlay draws onto the live preview's own canvas host so mark
+     regions line up with the frame the user is looking at. Without a canvas
+     host the panel still mounts and records notes by timecode. */
+  const review = safeMount((host) => mountReview(host, {
+    canvasHost: live.canvasHost,
+    onSeek: (time) => call(live, 'seek', time),
+  }), reviewSlot);
 
   const disposers = [];
   const listen = (type, fn) => disposers.push(bus.on(type, fn));
@@ -96,6 +145,12 @@ export function mount(root) {
   let lastRender;
   let lastSelection;
   let lastServer;
+  let lastMode = currentMode();
+
+  /* Formats the browser engine reports, resolved once for the notice. */
+  let localFormats = null;
+  let localFormatsPending = null;
+  let noticeFormats = null;
 
   try {
     queue = createQueue({ onChange: () => renderQueue() });
@@ -128,9 +183,54 @@ export function mount(root) {
       stat('Duration', fmtDuration(num(scene.duration, 0)))));
   }
 
+  function paintNoticeFormats() {
+    if (!noticeFormats) return;
+    if (localFormats === null) {
+      noticeFormats.textContent = 'Checking which formats this browser can export…';
+      return;
+    }
+    noticeFormats.textContent = localFormats.length
+      ? 'Formats this browser exports: ' + localFormats.join(', ') + '.'
+      : 'This browser did not report an export format; see Export formats for details.';
+  }
+
+  function loadLocalFormats() {
+    if (localFormats !== null || localFormatsPending) return;
+    localFormatsPending = (async () => {
+      try {
+        const payload = await api.encoders();
+        localFormats = formatNames(payload);
+      } catch (err) {
+        console.warn('render: in-browser format probe failed', err);
+        localFormats = [];
+      } finally {
+        localFormatsPending = null;
+      }
+      paintNoticeFormats();
+    })();
+  }
+
+  /* Local mode is not a failure: the browser engine renders and the file is
+     downloaded here, so the notice explains that instead of naming an error. */
+  function paintLocalNotice() {
+    noticeFormats = el('p', { class: 'af-hint', text: 'Checking which formats this browser can export…' });
+    notice.append(
+      el('span', { text: 'This page runs without the AnimForge API, so renders run in this browser and nothing is queued on a server. Finished renders download straight to your machine.' }),
+      noticeFormats);
+    paintNoticeFormats();
+    loadLocalFormats();
+  }
+
   function syncNotice(server) {
     clear(notice);
-    if (server && server.online) return;
+    noticeFormats = null;
+    const mode = currentMode();
+    if (mode === 'server' || (server && server.online)) return;
+    if (mode === 'local') { paintLocalNotice(); return; }
+    if (mode === 'probing') {
+      notice.append(el('span', { class: 'af-hint', text: 'Checking whether the AnimForge API is available…' }));
+      return;
+    }
     notice.append(
       el('span', { text: 'The AnimForge API is offline, so estimates and renders are unavailable. Start it with' }),
       el('code', { class: 'af-mono', text: 'animforge web' }),
@@ -158,8 +258,23 @@ export function mount(root) {
           on: { click: () => cancelJob(job) },
         }));
       }
+      const blob = status === 'done' ? blobOf(job) : null;
+      if (blob) {
+        row.appendChild(el('button', {
+          type: 'button', class: 'af-btn af-btn--ghost af-btn--sm', text: 'Download',
+          'aria-label': 'Download ' + (job.label || 'render'),
+          on: { click: () => saveRender(job, blob) },
+        }));
+      }
       queueList.appendChild(row);
     }
+  }
+
+  /* The file only exists when the engine handed one back; never fake a save. */
+  function saveRender(job, blob) {
+    const saved = downloadBlob(blob, fileNameOf(job));
+    if (saved) toast('ok', 'Saved ' + saved);
+    else toast('warn', 'This browser cannot save the render from here.');
   }
 
   function scheduleRefresh() {
@@ -174,10 +289,19 @@ export function mount(root) {
 
   function onState(state) {
     let touched = false;
-    if (state.scene !== lastScene) { lastScene = state.scene; renderSummary(lastScene); touched = true; }
+    if (state.scene !== lastScene) {
+      lastScene = state.scene;
+      renderSummary(lastScene);
+      call(live, 'setScene', lastScene);
+      call(review, 'setScene', lastScene);
+      touched = true;
+    }
     if (state.render !== lastRender) { lastRender = state.render; touched = true; }
     if (state.selection !== lastSelection) { lastSelection = state.selection; touched = true; }
     if (state.server !== lastServer) { lastServer = state.server; syncNotice(lastServer); }
+    // The probe can settle without the server slice changing, so the notice follows it too.
+    const mode = currentMode();
+    if (mode !== lastMode) { lastMode = mode; syncNotice(lastServer); }
     if (touched) scheduleRefresh();
   }
 
@@ -211,7 +335,13 @@ export function mount(root) {
     if (queue) call(queue, 'add', job);
     bus.emit('render:queued', job);
     renderQueue();
+    /* The request is in flight from here on, so the job is running even though a
+       synchronous API has no job id to poll; the progress panel says so. */
+    job.status = 'running';
+    job.startedAt = Date.now();
+    renderQueue();
     call(progress, 'begin', job);
+    bus.emit('render:progress', job);
     call(toolbar, 'setBusy', true);
     busy = true;
     activeJob = job;
@@ -221,18 +351,33 @@ export function mount(root) {
     try {
       const result = await api.render(body);
       if (job.cancelled) return;
+      /* The browser engine reports "I cannot do this" as a resolved {ok:false}
+         answer rather than a thrown error, so a refusal must not be recorded as a
+         finished render. */
+      if (result && result.ok === false) {
+        const refusal = result.error && (result.error.message || result.error.code);
+        throw new Error(refusal ? String(refusal) : 'The renderer refused this job.');
+      }
       job.status = 'done';
       job.result = result || null;
       job.size = num(result && result.bytes);
+      job.endedAt = Date.now();
       call(progress, 'finish', job);
       call(history, 'add', job);
       bus.emit('render:done', job);
       const out = result && (result.out || result.output || result.path);
-      toast('ok', out ? 'Render finished: ' + String(out) : 'Render finished.');
+      const blob = blobOf(job);
+      if (blob) {
+        toast('ok', 'Render finished' + (out ? ': ' + String(out) : '')
+          + '. Use Download to save it.');
+      } else {
+        toast('ok', out ? 'Render finished: ' + String(out) : 'Render finished.');
+      }
     } catch (err) {
       if (job.cancelled) return;
       job.status = 'error';
       job.error = messageOf(err);
+      job.endedAt = Date.now();
       call(progress, 'fail', job);
       call(history, 'add', job);
       bus.emit('render:error', job);
@@ -305,6 +450,21 @@ export function mount(root) {
   listen('render:apply', applyPatch);
   listen('render:format', setFormat);
   listen('render:target', setTarget);
+  /* A browser engine reports frame counts while it works. Only counters are read:
+     a payload for another job, or one without numbers, changes nothing. */
+  listen('render:progress', (payload) => {
+    if (!activeJob || !payload || typeof payload !== 'object') return;
+    if (payload.id != null && String(payload.id) !== String(activeJob.id)) return;
+    let counted = false;
+    for (const key of ['frame', 'total', 'percent', 'progress']) {
+      const value = payload[key];
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        activeJob[key] = value;
+        counted = true;
+      }
+    }
+    if (counted) call(progress, 'update', activeJob);
+  });
   disposers.push(subscribe(onState));
 
   lastScene = getState().scene; lastRender = getState().render;
@@ -316,6 +476,8 @@ export function mount(root) {
   call(estimate, 'setScene', lastScene); call(estimate, 'refresh');
   call(optimize, 'setScene', lastScene); call(optimize, 'refresh', currentTarget());
   call(formats, 'refresh');
+  call(live, 'setScene', lastScene);
+  call(review, 'setScene', lastScene);
 
   function unmount() {
     if (refreshTimer) window.clearTimeout(refreshTimer);
@@ -329,7 +491,7 @@ export function mount(root) {
       try { off(); } catch (err) { console.warn('render: unsubscribe failed', err); }
     }
     if (queue) call(queue, 'stop');
-    for (const item of [history, targets, formats, optimize, progress, estimate, settings, toolbar]) call(item, 'unmount');
+    for (const item of [review, live, history, targets, formats, optimize, progress, estimate, settings, toolbar]) call(item, 'unmount');
     if (shell.parentNode) shell.parentNode.removeChild(shell);
     activeJob = null; queue = null; jobs.length = 0;
   }

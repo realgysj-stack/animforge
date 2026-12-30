@@ -7,6 +7,49 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Standalone browser rendering. The studio now falls back to an in-browser engine when
+  the API is unreachable, so a static deployment such as GitHub Pages renders instead of
+  failing with 404s. The fallback engages only on network failures and 404/501-style
+  answers, so a real API error still surfaces. WebM, single PNG and zipped PNG sequences
+  are produced locally; formats that need ffmpeg return an explicit
+  `format_requires_server` error.
+- `web/js/core/local/engine.js` and `catalog.js`: canvas/MediaRecorder renderer, frame
+  capture, local estimates and a mirror of the server's presets, encoders and delivery
+  targets for the offline studio.
+- Live preview panel in the Render stage, with play/pause, frame stepping, looping,
+  speed control, scrubbing and frame capture, drawn by the same renderer the Compose
+  preview uses.
+- Review panel: pin a note to a moment or drag a region on the preview, tag it by
+  severity, and export a structured agent brief (`animforge.review.brief`, normalised
+  regions, seconds and timecodes) for clipboard or JSON download.
+- Agent control centre: 19 scene operations (inspect, validate, create, modify, move,
+  keyframe, reorder, import/export and more) with honest refusals for unsupported
+  requests such as camera or text layers.
+- Project templates: ten working block-graph templates (logo reveal, lower third, bar
+  race, explainer, title sequence and others) with a picker in the Compose toolbar.
+- Responsive layout rules for phone, tablet and wide displays, and an `#stage-agent`
+  view.
+- Documentation: `docs/OFFLINE_MODE.md`, `LIVE_PREVIEW.md`, `REVIEW_WORKFLOW.md` and
+  `AGENT_CONTROL_CENTRE.md`, each checked against the source it describes.
+- Tests: `tests/test_web_studio.py` and four Node suites covering template compilation,
+  agent operations, review notes and API mode.
+
+### Changed
+
+- Render stage reports where work happens. In browser mode the notices, estimates and
+  format list describe local rendering, progress stays indeterminate unless real frame
+  counts arrive, and server-only formats are disabled and labelled instead of being
+  offered and failing at render time.
+- `core/api.js` exposes `apiMode()` and `onModeChange()` so panels can tell a probing
+  API from a server or a local engine.
+
+### Fixed
+
+- Compose graph port labels no longer overflow their node.
+- Contract file map and stylesheet assertions now include the new studio stylesheets.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added

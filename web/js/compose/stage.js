@@ -17,6 +17,8 @@ import { compileGraph } from './compile.js';
 import { createHistory } from './history.js';
 import { addNode, cloneGraph, parseGraph } from './graph.js';
 import { downloadJson, EXAMPLES, graphFromScene } from './scene-io.js';
+import { TEMPLATES, applyTemplate } from './templates.js';
+import * as modal from '../ui/modal.js';
 
 const COMPILE_DELAY = 150;
 const HISTORY_LIMIT = 120;
@@ -239,6 +241,70 @@ export function mount(root) {
     }
   }
 
+  /* --- Template picker --------------------------------------------------- */
+
+  let picker = null;
+
+  function openTemplates() {
+    const host = document.getElementById('modal-root');
+    if (!host) {
+      setStatus('Template picker unavailable: modal root is missing', 'danger');
+      return;
+    }
+    if (!picker) picker = modal.mount(host);
+    const grid = el('ul', { class: 'af-templates__grid' });
+    const list = Array.isArray(TEMPLATES) ? TEMPLATES : [];
+    if (list.length === 0) {
+      grid.appendChild(el('li', { class: 'af-templates__empty', text: 'No templates are bundled with this build.' }));
+    }
+    for (const entry of list) {
+      if (!entry || !entry.id) continue;
+      const facts = [
+        entry.settings ? fmtNum(entry.settings.width, 0) + ' x ' + fmtNum(entry.settings.height, 0) : '',
+        entry.settings ? fmtDuration(entry.settings.duration || 0) : '',
+      ].filter(Boolean);
+      const card = el('button', {
+        type: 'button',
+        class: 'af-templates__card',
+        'data-template': entry.id,
+        on: { click: () => { useTemplate(entry.id); } },
+      },
+      el('span', { class: 'af-templates__name', text: String(entry.name || entry.id) }),
+      el('span', { class: 'af-templates__desc', text: String(entry.description || '') }),
+      Array.isArray(entry.tags) && entry.tags.length
+        ? el('span', { class: 'af-templates__tags' },
+            entry.tags.map((tag) => el('span', { class: 'af-templates__tag', text: String(tag) })))
+        : null,
+      el('span', { class: 'af-templates__meta' },
+        facts.map((fact) => el('span', { text: fact }))));
+      grid.appendChild(el('li', {}, card));
+    }
+    picker.open({
+      title: 'Project templates',
+      body: el('div', { class: 'af-templates' },
+        el('p', { class: 'af-hint', text: 'Each template is a working block graph. Applying one replaces the current graph.' }),
+        grid),
+    });
+  }
+
+  function useTemplate(id) {
+    const result = applyTemplate(id);
+    if (!result || !result.ok || !result.graph) {
+      const message = result && result.error && result.error.message
+        ? result.error.message : 'Could not apply that template';
+      setStatus(message, 'danger');
+      return;
+    }
+    const entry = getTemplateName(id);
+    applyDocument(result.graph, 'Loaded template' + (entry ? ': ' + entry : ''));
+    if (picker) picker.close();
+  }
+
+  function getTemplateName(id) {
+    const found = Array.isArray(TEMPLATES) ? TEMPLATES.find((item) => item && item.id === id) : null;
+    return found && found.name ? String(found.name) : '';
+  }
+
   function handleExample(payload) {
     const list = Array.isArray(EXAMPLES) ? EXAMPLES : [];
     const wanted = typeof payload === 'string' ? payload : (payload && (payload.id || payload.example)) || null;
@@ -285,6 +351,7 @@ export function mount(root) {
   listen('compose:import', (payload) => { void handleImport(payload); });
   listen('compose:export', handleExport);
   listen('compose:example', handleExample);
+  listen('compose:templates', openTemplates);
 
   const keymap = installKeys({
     'mod+z': () => { stepHistory('undo'); return false; },

@@ -8,6 +8,7 @@ import { fmtBytes, fmtDuration } from '../core/format.js';
 import { icon } from '../core/icons.js';
 import { mount as mountEmpty } from '../ui/empty.js';
 import { mount as mountTable } from '../ui/table.js';
+import { downloadBlob } from './report.js';
 
 const MAX_ENTRIES = 20;
 const DASH = '\u2014';
@@ -132,7 +133,15 @@ function rowFrom(job, key) {
     error: asText(lookup(job, ['error', 'error_message', 'message'])),
     path: outputPath(job),
     url: outputUrl(job),
+    blob: outputBlob(job),
   };
+}
+
+/* A browser-rendered job carries its file as a Blob; server jobs carry a path. */
+function outputBlob(job) {
+  if (typeof Blob === 'undefined') return null;
+  const candidate = lookup(job, ['blob']);
+  return candidate instanceof Blob ? candidate : null;
 }
 
 function notify(kind, message) {
@@ -183,6 +192,34 @@ function statusBadge(row) {
 }
 
 function outputCell(row) {
+  /* An in-browser render has no server path to link to; the file itself is here,
+     so offer the save only when that file exists. */
+  if (row.blob) {
+    const download = el('button', {
+      type: 'button',
+      class: 'af-btn af-btn--sm af-btn--ghost',
+      'aria-label': 'Download ' + (row.label || 'render'),
+      on: { click: () => downloadBlob(row.blob, row.path) },
+    },
+    el('span', { class: 'af-btn__icon' }, icon('download', 12)),
+    'Download');
+    if (!row.path) return download;
+    return el('div', {
+      style: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: 'var(--af-space-2)',
+        minWidth: '0',
+      },
+    },
+    el('span', {
+      class: 'af-mono',
+      text: row.path,
+      title: row.path,
+      style: { overflowWrap: 'anywhere', wordBreak: 'break-word', minWidth: '0' },
+    }), download);
+  }
+
   if (row.url) {
     return el('a', {
       class: 'af-btn af-btn--sm af-btn--ghost',

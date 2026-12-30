@@ -18,8 +18,12 @@ client or an AI agent, so nothing you build in the browser is locked to the brow
 ## The studio
 
 A static build of the studio is hosted on GitHub Pages at
-<https://realgysj-stack.github.io/animforge/>. The interface runs there, but it has no
-API behind it: start `animforge web` locally for rendering, estimates and exports.
+<https://realgysj-stack.github.io/animforge/>. That build is fully usable on its own: the
+studio detects that no AnimForge API is reachable and renders in the browser with the same
+canvas engine the editor preview uses, producing WebM video, PNG stills and zipped PNG frame
+sequences. Start `animforge web` locally when you want the full ffmpeg pipeline (MP4, GIF,
+APNG, ProRes), the export optimiser or the REST and MCP tools; the studio then talks to that
+server instead, on the same origin, with no change in the interface.
 
 `animforge web` starts the REST server and serves the studio from the same origin, so the
 browser talks to the API it was built against and nothing is fetched from a CDN. The

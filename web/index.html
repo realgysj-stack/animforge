@@ -6,6 +6,7 @@
   <title>AnimForge Studio — block, code and render</title>
   <meta name="description" content="AnimForge Studio: compose animations with visual blocks, generate code clients in 24 languages, and export with an advanced render pipeline.">
   <meta name="color-scheme" content="dark">
+  <meta name="robots" content="index,follow">
   <meta name="theme-color" content="#0b0f14">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles/tokens.css">
@@ -16,6 +17,11 @@
   <link rel="stylesheet" href="styles/code.css">
   <link rel="stylesheet" href="styles/render.css">
   <link rel="stylesheet" href="styles/responsive.css">
+  <link rel="stylesheet" href="styles/preview-live.css">
+  <link rel="stylesheet" href="styles/review.css">
+  <link rel="stylesheet" href="styles/agent.css">
+  <link rel="stylesheet" href="styles/templates.css">
+  <link rel="stylesheet" href="styles/device.css">
 </head>
 <body data-route="compose">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -23,7 +29,7 @@
   <header id="app-header" class="app-header">
     <div class="app-brand">
       <span class="app-brand__mark" aria-hidden="true"></span>
-      <span class="app-brand__name">AnimForge</span>
+      <h1 class="app-brand__name">AnimForge</h1>
       <span class="app-brand__tag">Studio</span>
     </div>
     <nav id="stage-nav" class="stage-nav" aria-label="Studio stages"></nav>
@@ -36,9 +42,16 @@
   </header>
 
   <main id="main" class="app-main">
+    <noscript>
+      <p>AnimForge Studio needs JavaScript to run. The studio composes, compiles and previews animations entirely in this browser tab, so without JavaScript there is no editor to show. Enable JavaScript and reload this page.</p>
+    </noscript>
     <section id="stage-compose" class="stage" data-stage="compose" aria-label="Compose stage" hidden></section>
     <section id="stage-code" class="stage" data-stage="code" aria-label="Code stage" hidden></section>
     <section id="stage-render" class="stage" data-stage="render" aria-label="Render stage" hidden></section>
+    <section id="stage-agent" class="stage" data-stage="agent" aria-label="Agent stage" hidden></section>
+    <footer class="af-hint">
+      <p>AnimForge Studio runs entirely in the browser: composing, compiling and previewing need no server. A local AnimForge server is optional, for offline rendering, the CLI and the REST API.</p>
+    </footer>
   </main>
 
   <div id="toast-root" class="toast-root" role="status" aria-live="polite"></div>

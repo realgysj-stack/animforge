@@ -156,6 +156,30 @@ function sceneSlug(job) {
   return slug || 'scene';
 }
 
+/* Save a Blob the browser produced. Returns the file name it used, or null when
+   this environment cannot save files. The object URL lives only for the click
+   that consumes it, so nothing keeps render output in memory afterwards. */
+export function downloadBlob(blob, filename) {
+  if (typeof document === 'undefined' || typeof URL === 'undefined') return null;
+  if (typeof Blob === 'undefined' || !(blob instanceof Blob)) return null;
+
+  const name = filename == null || String(filename) === ''
+    ? 'animforge-render' : String(filename);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.rel = 'noopener';
+
+  const host = document.body;
+  if (host) host.appendChild(link);
+  link.click();
+  if (host) host.removeChild(link);
+  // Some browsers need the object URL to outlive the click that started the save.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+  return name;
+}
+
 export function downloadReport(job) {
   // Rendering the report is safe anywhere; only the save step needs a browser.
   const report = buildReport(job);
@@ -165,19 +189,7 @@ export function downloadReport(job) {
 
   const filename = 'animforge-render-' + sceneSlug(job) + '-' + fileStamp(new Date()) + '.txt';
   const blob = new Blob([report.text + '\n'], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.rel = 'noopener';
-
-  const host = document.body;
-  if (host) host.appendChild(link);
-  link.click();
-  if (host) host.removeChild(link);
-  // Some browsers need the object URL to outlive the click that started the save.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-  return filename;
+  return downloadBlob(blob, filename) ? filename : null;
 }
 
 export function showReport(job, rootEl) {
