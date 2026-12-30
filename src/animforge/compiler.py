@@ -30,7 +30,10 @@ SHAPES = ("rect", "ellipse", "polygon", "line")
 # Shape nodes the web studio renders but the Python renderer cannot: its SDF
 # rasteriser has no perspective projection or depth sorting. They are named here
 # so compiling one is a clear error instead of a silently missing layer.
-WEB_ONLY_SHAPES = ("mesh3d",)
+WEB_ONLY_SHAPES = {
+    "mesh3d": "a mesh3d layer renders in the browser studio only; the Python renderer draws the 2D primitives",
+    "image": "an image layer renders in the browser studio only; the Python renderer has no bitmap compositor",
+}
 TRACK_TYPE = "anim.track"
 KEYFRAME_TYPE = "anim.keyframe"
 
@@ -335,7 +338,7 @@ def compile_scene(graph: Dict[str, Any]) -> Dict[str, Any]:
             node_type = node.get("type")
             kind = node_type[len(SHAPE_PREFIX):] if isinstance(node_type, str) and node_type.startswith(SHAPE_PREFIX) else None
             if kind in WEB_ONLY_SHAPES:
-                fail(node.get("id"), "a mesh3d layer renders in the browser studio only; the Python renderer draws the 2D primitives")
+                fail(node.get("id"), WEB_ONLY_SHAPES[kind])
             continue
         try:
             layer = _shape_layer(node, position)

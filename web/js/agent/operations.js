@@ -21,7 +21,7 @@ export const VERSION = '2.0.0';
  * src/animforge/scene.py). compile.js keeps them private, so they are repeated
  * here rather than guessed at import time; a mismatch would show up as a
  * validation_failed error on the very next commit. */
-const SHAPES = ['rect', 'ellipse', 'polygon', 'line', 'mesh3d'];
+const SHAPES = ['rect', 'ellipse', 'polygon', 'line', 'mesh3d', 'image'];
 const ANIMATABLE = [
   'x', 'y', 'opacity', 'rotation', 'scale', 'radius',
   'w', 'h', 'rx', 'ry', 'width', 'x1', 'y1', 'x2', 'y2', 'color',
@@ -47,6 +47,7 @@ const GEOMETRY_DEFAULTS = {
   polygon: { scale: 1 },
   line: { width: 4 },
   mesh3d: { shape: 'cube', size: 220, rotX: 0, rotY: 0, rotZ: 0 },
+  image: { w: 640, h: 360, src: '' },
 };
 
 const LAYER_TYPES = [
@@ -55,6 +56,7 @@ const LAYER_TYPES = [
   { type: 'polygon', label: 'Polygon', required: ['points'], optional: ['scale'] },
   { type: 'line', label: 'Line', required: ['x1', 'y1', 'x2', 'y2'], optional: ['width'] },
   { type: 'mesh3d', label: '3D Mesh', required: ['shape', 'size'], optional: ['rotX', 'rotY', 'rotZ'] },
+  { type: 'image', label: 'Image', required: ['src', 'w', 'h'], optional: [] },
 ];
 
 const COMMON_LAYER_FIELDS = ['name', 'x', 'y', 'z', 'color', 'opacity', 'rotation'];
@@ -65,8 +67,7 @@ const COMMON_LAYER_FIELDS = ['name', 'x', 'y', 'z', 'color', 'opacity', 'rotatio
 const UNSUPPORTED_TYPES = {
   camera: 'The scene has no camera; the canvas is fixed and layers move instead.',
   light: 'AnimForge shades flat fills only; there are no lights or lighting models.',
-  text: 'Text is not a layer type; the four layer types are rect, ellipse, polygon and line.',
-  image: 'There is no image layer; colours are flat fills, not textures.',
+  text: 'Text is not a layer type; the layer types are rect, ellipse, polygon, line, mesh3d and image.',
   video: 'There is no video texture or footage layer.',
   particle: 'There is no particle system; animated layers are placed by keyframes only.',
   particles: 'There is no particle system; animated layers are placed by keyframes only.',

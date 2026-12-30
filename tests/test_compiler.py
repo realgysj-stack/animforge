@@ -58,6 +58,16 @@ class TestShapeCompilation(unittest.TestCase):
         self.assertIn("browser studio", messages)
         self.assertEqual(result["errors"][0]["node"], "m1")
 
+    def test_image_is_rejected_with_a_reason(self):
+        node = params_node("i1", "shape.image", src="data:image/png;base64,AAAA", w=640, h=360)
+        result = compile_scene(graph([node]))
+        self.assertFalse(result["ok"])
+        self.assertIsNone(result["scene"])
+        messages = " ".join(error["message"] for error in result["errors"])
+        self.assertIn("browser studio", messages)
+        self.assertIn("bitmap", messages)
+        self.assertEqual(result["errors"][0]["node"], "i1")
+
     def test_rect(self):
         result = compile_scene(graph([rect(name="box", radius=6)]))
         self.assertTrue(result["ok"], result["errors"])

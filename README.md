@@ -152,7 +152,9 @@ three or more `[x, y]` pairs) and `line` (`x1`, `y1`, `x2`, `y2`, `width`), all 
 optional `rotation` in degrees. The web studio adds a `mesh3d` layer type: a lit 3D solid
 (`shape` of `cube`, `sphere`, `torus`, `cylinder`, `pyramid`, `cone`, `knot` or `plane`,
 with `size` and `rotX`/`rotY`/`rotZ` in degrees) that is projected, depth-sorted and
-shaded in the browser. The Python renderer draws the 2D primitives only, so `mesh3d`
+shaded in the browser. An `image` layer composites a bitmap from a `data:` URL into a
+box at the layer origin, animatable like any other layer. The Python renderer draws the
+2D primitives only, so `mesh3d` and `image`
 scenes are rendered by the studio's local engine. Gradients, text and video textures are deliberately not
 implemented: the renderer covers motion graphics primitives and nothing it cannot render
 correctly. `examples/scenes/` holds finished scenes; `examples/graphs/` holds the block

@@ -9,6 +9,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Bitmap image layers in the web studio. A `shape.image` node draws a PNG, JPEG or WebP
+  (pasted as a `data:` URL) into a `w` x `h` box centred on the layer origin, so painted
+  or generated artwork can be composited under the animated primitives. `x`, `y`, `scale`,
+  `rotation`, `opacity` and the box size are animatable, which makes pans, zooms and
+  fades across a still image possible without any new node type. Decoding is cached per
+  source string and `preloadScene` lets an exporter wait for pixels instead of blanking
+  the first frames; a missing source draws nothing rather than failing. The agent API
+  reports `image` as a real layer type with `src`/`w`/`h` required, and the Python
+  compiler rejects image layers with an explanation instead of silently dropping them.
 - 3D mesh layers in the web studio. A `mesh3d` layer draws real geometry through the
   existing canvas renderer: the mesh is rotated, perspective-projected, backface-culled,
   depth-sorted and flat-shaded with a key light, fill light, specular highlight and a
