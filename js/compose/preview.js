@@ -421,7 +421,8 @@ function meshFace(verts, idx, ref) {
   const a = verts[idx[0]];
   const b = verts[idx[1]];
   const c = verts[idx[2]];
-  let normal = normalize3(cross3(sub3(b, a), sub3(c, a)));
+  const raw = cross3(sub3(b, a), sub3(c, a));
+  let normal = null;
   let centre = [0, 0, 0];
   for (const i of idx) {
     centre[0] += verts[i][0];
@@ -429,6 +430,10 @@ function meshFace(verts, idx, ref) {
     centre[2] += verts[i][2];
   }
   centre = [centre[0] / idx.length, centre[1] / idx.length, centre[2] / idx.length];
+  /* A degenerate face (two coincident vertices at a sphere pole) has no usable
+   * cross product, so fall back to the outward radial direction instead of an
+   * arbitrary axis that would shade and cull the face wrongly. */
+  normal = dot3(raw, raw) > 1e-12 ? normalize3(raw) : normalize3(sub3(centre, ref));
   if (dot3(normal, sub3(centre, ref)) < 0) {
     normal = [-normal[0], -normal[1], -normal[2]];
     idx = idx.slice().reverse();
@@ -541,9 +546,9 @@ function buildCylinder(nu = 30) {
     const face = meshFace(verts, quad, [0, 0, 0]);
     if (face) faces.push(face);
   }
-  const capTop = meshFace(verts, top.slice(), [0, 3, 0]);
+  const capTop = meshFace(verts, top.slice(), [0, -3, 0]);
   if (capTop) faces.push(capTop);
-  const capBottom = meshFace(verts, bottom.slice().reverse(), [0, -3, 0]);
+  const capBottom = meshFace(verts, bottom.slice().reverse(), [0, 3, 0]);
   if (capBottom) faces.push(capBottom);
   return finishMesh(verts, faces);
 }
@@ -567,14 +572,29 @@ function buildPyramid() {
 /* Sweeps a tube of `radius` along an arbitrary 3D polyline. Used for the torus
  * knot, where the frame has to be derived from the curve instead of a circle. */
 function tubeFromCurve(points, radius, nv = 10) {
+  const count = points.length;
+  const tangents = [];
+  for (let i = 0; i < count; i += 1) {
+    tangents.push(normalize3(sub3(points[(i + 1) % count], points[(i - 1 + count) % count])));
+  }
+  /* One global seed keeps the frame continuous the whole way round, so the tube
+   * closes without a seam. Carrying the frame ring to ring drifts and leaves a
+   * twist at the join; re-deriving it per ring from a tangent-dependent seed
+   * flips it. The seed is the world axis least aligned with any tangent. */
+  let seed = [0, 0, 1];
+  let best = Infinity;
+  for (const axis of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+    let worst = 0;
+    for (const tangent of tangents) worst = Math.max(worst, Math.abs(dot3(tangent, axis)));
+    if (worst < best) {
+      best = worst;
+      seed = axis;
+    }
+  }
   const verts = [];
   const index = [];
-  const count = points.length;
   for (let i = 0; i < count; i += 1) {
-    const prev = points[(i - 1 + count) % count];
-    const next = points[(i + 1) % count];
-    const tangent = normalize3(sub3(next, prev));
-    const seed = Math.abs(tangent[1]) > 0.92 ? [1, 0, 0] : [0, 1, 0];
+    const tangent = tangents[i];
     const uAxis = normalize3(cross3(seed, tangent));
     const vAxis = normalize3(cross3(tangent, uAxis));
     const p = points[i];
@@ -594,11 +614,10 @@ function tubeFromCurve(points, radius, nv = 10) {
   const faces = [];
   for (let i = 0; i < count; i += 1) {
     const i2 = (i + 1) % count;
-    const mid = points[i];
     for (let j = 0; j < nv; j += 1) {
       const j2 = (j + 1) % nv;
       const quad = [index[i][j], index[i2][j], index[i2][j2], index[i][j2]];
-      const face = meshFace(verts, quad, mid);
+      const face = meshFace(verts, quad, points[i]);
       if (face) faces.push(face);
     }
   }
@@ -619,7 +638,7 @@ function buildCone(nu = 30) {
     const face = meshFace(verts, [0, ring[i], ring[i2]], [0, 0, 0]);
     if (face) faces.push(face);
   }
-  const cap = meshFace(verts, ring.slice().reverse(), [0, -3, 0]);
+  const cap = meshFace(verts, ring.slice().reverse(), [0, 3, 0]);
   if (cap) faces.push(cap);
   return finishMesh(verts, faces);
 }
@@ -645,7 +664,8 @@ function buildPlane() {
 }
 
 function meshGeometry(shape) {
-  const key = MESH_SHAPES.includes(shape) ? shape : 'cube';
+  const wanted = typeof shape === 'string' ? shape.toLowerCase() : shape;
+  const key = MESH_SHAPES.includes(wanted) ? wanted : 'cube';
   if (MESH_CACHE.has(key)) return MESH_CACHE.get(key);
   let geo;
   if (key === 'sphere') geo = buildSphere();
@@ -755,7 +775,7 @@ function drawMesh3d(ctx, p, scale) {
 
   /* A soft contact shadow sells the volume: a flattened radial gradient sitting
    * just under the solid. Skipped for the flat card, where it reads as a smudge. */
-  if (p.shape !== 'plane' && typeof ctx.createRadialGradient === 'function') {
+  if (String(p.shape || '').toLowerCase() !== 'plane' && typeof ctx.createRadialGradient === 'function') {
     const cy = size * 0.95;
     const rx = size * 0.86;
     const ry = Math.max(1, size * 0.2);
