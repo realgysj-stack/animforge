@@ -17,6 +17,10 @@ client or an AI agent, so nothing you build in the browser is locked to the brow
 
 ## The studio
 
+A static build of the studio is hosted on GitHub Pages at
+<https://realgysj-stack.github.io/animforge/>. The interface runs there, but it has no
+API behind it: start `animforge web` locally for rendering, estimates and exports.
+
 `animforge web` starts the REST server and serves the studio from the same origin, so the
 browser talks to the API it was built against and nothing is fetched from a CDN. The
 front end is plain ES modules and CSS: no bundler, no build step, no runtime dependencies.
