@@ -6,7 +6,7 @@
 // as read-only input; every structure built here is new.
 
 const SHAPE_PREFIX = 'shape.';
-const SHAPES = ['rect', 'ellipse', 'polygon', 'line', 'mesh3d'];
+const SHAPES = ['rect', 'ellipse', 'polygon', 'line', 'mesh3d', 'image'];
 const TRACK_TYPE = 'anim.track';
 const KEYFRAME_TYPE = 'anim.keyframe';
 
@@ -37,6 +37,7 @@ const LAYER_DEFAULTS = {
   polygon: { rotation: 0, opacity: 1, scale: 1 },
   line: { rotation: 0, opacity: 1 },
   mesh3d: { rotation: 0, opacity: 1, scale: 1, shape: 'cube', size: 220, rotX: 0, rotY: 0, rotZ: 0 },
+  image: { rotation: 0, opacity: 1, scale: 1, w: 640, h: 360 },
 };
 
 const REQUIRED_GEOMETRY = {
@@ -45,6 +46,7 @@ const REQUIRED_GEOMETRY = {
   polygon: ['points'],
   line: ['x1', 'y1', 'x2', 'y2'],
   mesh3d: [],
+  image: ['w', 'h', 'src'],
 };
 
 // Keys the engine reads structurally rather than as static style properties.

@@ -138,6 +138,17 @@ export const NODE_TYPES = {
     },
   ),
 
+  'shape.image': shapeDef(
+    'shape.image',
+    'Image',
+    'A bitmap layer. Paste a data URL for a PNG, JPEG or WebP and it is drawn into a width x height box at the layer origin, so a painted illustration can be panned, zoomed and faded like any other layer.',
+    {
+      src: text('', 'Image data URL', { help: 'data:image/png;base64,... — paste an exported frame or illustration.' }),
+      w: num(640, 'Width', { min: 1, step: 1, help: 'Drawn width in scene pixels.' }),
+      h: num(360, 'Height', { min: 1, step: 1, help: 'Drawn height in scene pixels.' }),
+    },
+  ),
+
   'shape.mesh3d': shapeDef(
     'shape.mesh3d',
     '3D Mesh',
@@ -192,7 +203,7 @@ export const NODE_TYPES = {
 
 /* Palette order: primitives first, then animation wiring, then the sink. */
 export const TOOLBAR_GROUPS = [
-  { id: 'shapes', label: 'Shapes', types: ['shape.rect', 'shape.ellipse', 'shape.polygon', 'shape.line', 'shape.mesh3d'] },
+  { id: 'shapes', label: 'Shapes', types: ['shape.rect', 'shape.ellipse', 'shape.polygon', 'shape.line', 'shape.mesh3d', 'shape.image'] },
   { id: 'anim', label: 'Animation', types: ['anim.track', 'anim.keyframe'] },
   { id: 'output', label: 'Output', types: ['scene.output'] },
 ];

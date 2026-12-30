@@ -8,7 +8,7 @@
  */
 
 const TAU = Math.PI * 2;
-const SHAPE_TYPES = ['rect', 'ellipse', 'polygon', 'line', 'mesh3d'];
+const SHAPE_TYPES = ['rect', 'ellipse', 'polygon', 'line', 'mesh3d', 'image'];
 const MAX_PIXEL_RATIO = 2;
 
 const scheduleFrame = typeof requestAnimationFrame === 'function'
@@ -253,6 +253,11 @@ function normalizeLayer(raw, index) {
   if (!('scale' in props)) props.scale = 1;
   if (type === 'rect' && !('radius' in props)) props.radius = 0;
   if (type === 'line' && !('width' in props)) props.width = 1;
+  if (type === 'image') {
+    if (!('src' in props)) props.src = '';
+    if (!('w' in props)) props.w = 640;
+    if (!('h' in props)) props.h = 360;
+  }
   if (type === 'mesh3d') {
     if (!('shape' in props)) props.shape = 'cube';
     if (!('size' in props)) props.size = 220;
@@ -380,6 +385,57 @@ function drawLine(ctx, p, scale) {
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.stroke();
+  return true;
+}
+
+/* ---------------------------------------------------------------- bitmaps */
+
+/* Image layers draw a decoded bitmap into a w x h box centred on the layer's
+ * origin. Decoding is asynchronous but drawing is not, so the cache fills on
+ * first sight and drawFrame skips a source that is not ready yet; preloadScene
+ * lets an exporter wait for the pixels instead of dropping the first frames. */
+const IMAGE_CACHE = new Map();
+
+function imageEntry(src) {
+  if (typeof src !== 'string' || !src) return null;
+  let entry = IMAGE_CACHE.get(src);
+  if (!entry) {
+    if (typeof Image !== 'function') return null;
+    const img = new Image();
+    entry = { img, ready: false, failed: false };
+    img.onload = () => { entry.ready = true; };
+    img.onerror = () => { entry.failed = true; };
+    img.src = src;
+    entry.ready = Boolean(img.complete && img.naturalWidth > 0);
+    IMAGE_CACHE.set(src, entry);
+  }
+  return entry;
+}
+
+/* Resolves once every image layer in the scene has decoded (or failed). */
+export function preloadScene(scene) {
+  if (!scene || !Array.isArray(scene.layers)) return Promise.resolve(0);
+  const pending = [];
+  for (const layer of scene.layers) {
+    if (layer.type !== 'image') continue;
+    const entry = imageEntry(layer.props.src);
+    if (!entry || entry.ready || entry.failed) continue;
+    pending.push(new Promise((resolve) => {
+      entry.img.addEventListener('load', resolve, { once: true });
+      entry.img.addEventListener('error', resolve, { once: true });
+    }));
+  }
+  return Promise.all(pending).then(() => pending.length);
+}
+
+function drawImageLayer(ctx, p, scale) {
+  const entry = imageEntry(p.src);
+  if (!entry || !entry.ready) return false;
+  const w = num(p.w, 640) * scale;
+  const h = num(p.h, 360) * scale;
+  if (!(w > 0) || !(h > 0)) return false;
+  if (typeof ctx.drawImage !== 'function') return false;
+  ctx.drawImage(entry.img, -w / 2, -h / 2, w, h);
   return true;
 }
 
@@ -858,6 +914,7 @@ export function drawFrame(ctx, scene, time, width, height) {
     else if (layer.type === 'polygon') drawPolygon(ctx, props, scale);
     else if (layer.type === 'line') drawLine(ctx, props, scale);
     else if (layer.type === 'mesh3d') drawMesh3d(ctx, props, scale);
+    else if (layer.type === 'image') drawImageLayer(ctx, props, scale);
     else drawRect(ctx, props, scale);
     ctx.restore();
   }
