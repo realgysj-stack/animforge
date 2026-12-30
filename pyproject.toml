@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "animforge"
+version = "0.3.0"
+description = "Headless animation renderer: CPU/GPU backends, quality presets, many export formats, MCP + REST + plugin surface."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["numpy>=1.24", "pillow>=9.0"]
+license = {text = "MIT"}
+
+[project.scripts]
+animforge = "animforge.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+animforge = ["data/*.json"]

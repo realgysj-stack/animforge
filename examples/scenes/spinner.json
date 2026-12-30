@@ -1,0 +1,17 @@
+{
+  "name": "spinner",
+  "width": 512,
+  "height": 512,
+  "fps": 60,
+  "duration": 2.0,
+  "background": [16, 18, 24, 255],
+  "layers": [
+    {"type": "ellipse", "name": "track", "x": 256, "y": 256, "rx": 140, "ry": 140,
+     "color": [255, 255, 255, 22]},
+    {"type": "polygon", "name": "arc", "x": 256, "y": 256,
+     "points": [[0, -130], [46, -122], [26, -110], [0, -104], [-26, -110], [-46, -122]],
+     "color": "#3ddc97",
+     "tracks": {"rotation": [{"t": 0, "value": 0, "easing": "linear"}, {"t": 2.0, "value": 720}]}},
+    {"type": "ellipse", "name": "hub", "x": 256, "y": 256, "rx": 34, "ry": 34, "color": "#0b0f14"}
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "name": "title_card",
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "duration": 3.0,
+  "background": "#0b0f14",
+  "layers": [
+    {"type": "rect", "name": "accent", "x": 640, "y": 470, "w": 420, "h": 8, "radius": 4,
+     "color": "#3ddc97",
+     "tracks": {"w": [{"t": 0.2, "value": 0, "easing": "ease_out"}, {"t": 1.2, "value": 420}]}},
+    {"type": "rect", "name": "card", "x": 640, "y": 300, "w": 520, "h": 180, "radius": 28,
+     "color": "#161b22",
+     "tracks": {"opacity": [{"t": 0, "value": 0}, {"t": 0.6, "value": 1, "easing": "cubic_out"}],
+                "y": [{"t": 0, "value": 340, "easing": "back_out"}, {"t": 0.9, "value": 300}]}},
+    {"type": "ellipse", "name": "dot", "x": 430, "y": 300, "rx": 14, "ry": 14, "color": "#3ddc97",
+     "tracks": {"x": [{"t": 0.4, "value": 380, "easing": "elastic_out"}, {"t": 1.4, "value": 430}]}},
+    {"type": "polygon", "name": "chevron", "x": 860, "y": 300,
+     "points": [[0, -18], [18, 0], [0, 18], [-18, 0]], "color": "#58a6ff",
+     "tracks": {"rotation": [{"t": 0.5, "value": 0, "easing": "linear"}, {"t": 2.5, "value": 360}]}}
+  ]
+}

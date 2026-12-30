@@ -1,0 +1,274 @@
+{
+  "version": "1.0.0",
+  "project": "animforge",
+  "description": "Parallel agent swarm for AnimForge animation render jobs: author scenes, render quality/format variants, review output, assemble deliverables.",
+  "paths": {
+    "work_dir": "swarm/work",
+    "output_dir": "swarm/output",
+    "manifest": "swarm/manifest.json",
+    "log_dir": "swarm/work/logs"
+  },
+  "render": {
+    "cli": "animforge",
+    "module_fallback": [
+      "python3",
+      "-m",
+      "animforge"
+    ],
+    "command": [
+      "{cli}",
+      "render",
+      "{scene}",
+      "--quality",
+      "{quality}",
+      "--format",
+      "{format}",
+      "--out",
+      "{output}"
+    ],
+    "default_qualities": [
+      "preview"
+    ],
+    "default_formats": [
+      "mp4"
+    ],
+    "known_qualities": [
+      "draft",
+      "preview",
+      "standard",
+      "high",
+      "ultra"
+    ],
+    "known_formats": [
+      "png",
+      "apng",
+      "gif",
+      "webm",
+      "mp4",
+      "mov"
+    ],
+    "output_layout": "{quality}/{format}/{scene_stem}.{format}",
+    "sequence_formats": [
+      "png"
+    ],
+    "sequence_output_layout": "{quality}/{format}/{scene_stem}_frames"
+  },
+  "concurrency": {
+    "max_parallel": 4,
+    "max_parallel_agents": 8,
+    "max_parallel_renders": 4,
+    "max_renders_per_gpu": 1,
+    "subprocess_timeout_seconds": 1800
+  },
+  "retry": {
+    "max_attempts": 3,
+    "backoff_seconds": 2,
+    "backoff_multiplier": 2.0,
+    "max_backoff_seconds": 30,
+    "retry_on_exit_codes": [
+      1,
+      137
+    ]
+  },
+  "roles": [
+    {
+      "id": "scene_author",
+      "description": "Turn the natural-language job into valid AnimForge scene JSON files that match the scene schema.",
+      "count": 1,
+      "model_hint": "reasoning-high",
+      "skill": "../skills/animforge-scene-authoring",
+      "input": {
+        "from": "job",
+        "accepts": [
+          "job_description",
+          "reference_scenes"
+        ],
+        "contract": "A job string plus optional existing scene JSON to extend or imitate."
+      },
+      "output": {
+        "artifacts": [
+          "scenes/*.json"
+        ],
+        "contract": "{name, width, height, fps, duration, background, layers[]} per animforge.scene.SCENE_SCHEMA; every scene must load with animforge.scene.load_scene without raising SceneError."
+      },
+      "parallel_with": [],
+      "depends_on": []
+    },
+    {
+      "id": "render_runner",
+      "description": "Render each authored scene across the requested quality presets and export formats using the animforge CLI.",
+      "count": 2,
+      "model_hint": "fast-tool-use",
+      "skill": "../skills/animforge-render",
+      "input": {
+        "from": "scene_author",
+        "accepts": [
+          "scenes/*.json",
+          "quality_list",
+          "format_list"
+        ],
+        "contract": "Scene JSON paths plus the quality presets and formats requested by the job."
+      },
+      "output": {
+        "artifacts": [
+          "renders/**/*.png",
+          "renders/**/*.mp4",
+          "renders/**/*.webm",
+          "renders/**/*.gif"
+        ],
+        "contract": "One file per scene, quality and format, plus the per-task status rows recorded in swarm/manifest.json."
+      },
+      "parallel_with": [
+        "render_runner"
+      ],
+      "depends_on": [
+        "scene_author"
+      ]
+    },
+    {
+      "id": "qa_reviewer",
+      "description": "Inspect every rendered artifact for corruption, wrong duration, black frames, resolution drift and missing variants.",
+      "count": 1,
+      "model_hint": "reasoning-high",
+      "skill": "../skills/animforge-render",
+      "input": {
+        "from": "render_runner",
+        "accepts": [
+          "renders/**",
+          "swarm/manifest.json"
+        ],
+        "contract": "Rendered files and the manifest describing what was expected."
+      },
+      "output": {
+        "artifacts": [
+          "swarm/work/qa-report.md"
+        ],
+        "contract": "Per-artifact pass/fail verdicts with the reason for each failure, and an explicit overall verdict."
+      },
+      "parallel_with": [],
+      "depends_on": [
+        "render_runner"
+      ]
+    },
+    {
+      "id": "assembly",
+      "description": "Merge approved renders into the final deliverable set, write the contact sheet and record the shipped artifact list.",
+      "count": 1,
+      "model_hint": "reasoning-high",
+      "skill": "../skills/swarm-orchestration",
+      "input": {
+        "from": "qa_reviewer",
+        "accepts": [
+          "renders/**",
+          "swarm/work/qa-report.md"
+        ],
+        "contract": "Only artifacts that passed QA, plus the QA report for context."
+      },
+      "output": {
+        "artifacts": [
+          "swarm/output/**",
+          "swarm/work/assembly.md"
+        ],
+        "contract": "Final files under the configured output directory and a list mapping every shipped file to its scene, quality and format."
+      },
+      "parallel_with": [],
+      "depends_on": [
+        "qa_reviewer"
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "id": "author",
+      "name": "Author scenes",
+      "roles": [
+        "scene_author"
+      ],
+      "depends_on": [],
+      "parallel": false,
+      "description": "Decompose the job into one or more scenes and write valid scene JSON."
+    },
+    {
+      "id": "render",
+      "name": "Render variants",
+      "roles": [
+        "render_runner"
+      ],
+      "depends_on": [
+        "author"
+      ],
+      "parallel": true,
+      "description": "Fan out every scene across the requested quality and format grid, bounded by the concurrency limit."
+    },
+    {
+      "id": "qa",
+      "name": "QA review",
+      "roles": [
+        "qa_reviewer"
+      ],
+      "depends_on": [
+        "render"
+      ],
+      "parallel": false,
+      "description": "Validate each artifact and reject broken or missing renders before assembly."
+    },
+    {
+      "id": "assemble",
+      "name": "Assemble",
+      "roles": [
+        "assembly"
+      ],
+      "depends_on": [
+        "qa"
+      ],
+      "parallel": false,
+      "description": "Publish approved artifacts to the output directory with a manifest of shipped files."
+    }
+  ],
+  "language_routing": {
+    "rule": "Each agent writes its own tooling in the language it is strongest in, and no agent parses another agent's source. Agents interoperate only over the documented contracts: scene JSON on disk, the animforge REST server (`animforge serve`) and the animforge MCP stdio server (`animforge mcp`). Language choice never changes an artifact format.",
+    "default": {
+      "language": "python",
+      "runtime": "python3",
+      "interop": "mcp"
+    },
+    "roles": {
+      "scene_author": {
+        "language": "python",
+        "runtime": "python3",
+        "interop": "mcp",
+        "rationale": "Scene JSON is produced and validated with the animforge Python API, so schema errors surface before rendering."
+      },
+      "render_runner": {
+        "language": "rust",
+        "runtime": "cargo",
+        "interop": "rest",
+        "rationale": "Render fan-out is process and IO heavy; a compiled driver keeps scheduling overhead low and talks to `animforge serve` over REST."
+      },
+      "qa_reviewer": {
+        "language": "typescript",
+        "runtime": "node",
+        "interop": "mcp",
+        "rationale": "Artifact inspection is mostly image and metadata tooling; TypeScript is convenient there and calls `animforge mcp` for scene metadata."
+      },
+      "assembly": {
+        "language": "go",
+        "runtime": "go",
+        "interop": "rest",
+        "rationale": "Assembly is file shuffling and hashing; a single static binary with the REST client keeps it portable."
+      }
+    },
+    "interop": {
+      "rest": {
+        "server_command": "animforge serve",
+        "default_url": "http://127.0.0.1:8000",
+        "notes": "Long-lived render service. Agents that choose rest must tolerate the server being absent and fall back to the CLI."
+      },
+      "mcp": {
+        "server_command": "animforge mcp",
+        "transport": "stdio",
+        "notes": "Per-agent subprocess transport, used for scene validation and capability discovery."
+      }
+    }
+  }
+}

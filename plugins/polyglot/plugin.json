@@ -1,0 +1,7 @@
+{
+  "name": "polyglot",
+  "version": "1.0.0",
+  "api_version": 1,
+  "entry": "plugin.py",
+  "description": "Routes each AI model to the language it writes best, and generates runnable client code in that language against the AnimForge REST API."
+}

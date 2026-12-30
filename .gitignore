@@ -1,0 +1,13 @@
+*.egg-info/
+*.py[cod]
+.DS_Store
+.pytest_cache/
+.venv/
+__pycache__/
+build/
+dist/
+out/
+renders/
+swarm/manifest.json
+swarm/output/
+swarm/work/
