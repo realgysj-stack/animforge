@@ -6,7 +6,7 @@
 // as read-only input; every structure built here is new.
 
 const SHAPE_PREFIX = 'shape.';
-const SHAPES = ['rect', 'ellipse', 'polygon', 'line'];
+const SHAPES = ['rect', 'ellipse', 'polygon', 'line', 'mesh3d'];
 const TRACK_TYPE = 'anim.track';
 const KEYFRAME_TYPE = 'anim.keyframe';
 
@@ -22,6 +22,7 @@ const MAX_DURATION = 3600;
 const ANIMATABLE = new Set([
   'x', 'y', 'opacity', 'rotation', 'scale', 'radius',
   'w', 'h', 'rx', 'ry', 'width', 'x1', 'y1', 'x2', 'y2', 'color',
+  'rotX', 'rotY', 'rotZ', 'size',
 ]);
 const EASINGS = new Set([
   'linear', 'ease_in', 'ease_out', 'ease_in_out', 'cubic_in', 'cubic_out',
@@ -35,6 +36,7 @@ const LAYER_DEFAULTS = {
   ellipse: { rotation: 0, opacity: 1 },
   polygon: { rotation: 0, opacity: 1, scale: 1 },
   line: { rotation: 0, opacity: 1 },
+  mesh3d: { rotation: 0, opacity: 1, scale: 1, shape: 'cube', size: 220, rotX: 0, rotY: 0, rotZ: 0 },
 };
 
 const REQUIRED_GEOMETRY = {
@@ -42,6 +44,7 @@ const REQUIRED_GEOMETRY = {
   ellipse: ['rx', 'ry'],
   polygon: ['points'],
   line: ['x1', 'y1', 'x2', 'y2'],
+  mesh3d: [],
 };
 
 // Keys the engine reads structurally rather than as static style properties.

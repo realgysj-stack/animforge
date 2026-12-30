@@ -149,7 +149,11 @@ Easings: `linear`, `ease_in`, `ease_out`, `ease_in_out`, `cubic_in`, `cubic_out`
 
 Shapes cover `rect` (`w`, `h`, `radius`), `ellipse` (`rx`, `ry`), `polygon` (`points` as
 three or more `[x, y]` pairs) and `line` (`x1`, `y1`, `x2`, `y2`, `width`), all with
-optional `rotation` in degrees. Gradients, text and video textures are deliberately not
+optional `rotation` in degrees. The web studio adds a `mesh3d` layer type: a lit 3D solid
+(`shape` of `cube`, `sphere`, `torus`, `cylinder`, `pyramid`, `cone`, `knot` or `plane`,
+with `size` and `rotX`/`rotY`/`rotZ` in degrees) that is projected, depth-sorted and
+shaded in the browser. The Python renderer draws the 2D primitives only, so `mesh3d`
+scenes are rendered by the studio's local engine. Gradients, text and video textures are deliberately not
 implemented: the renderer covers motion graphics primitives and nothing it cannot render
 correctly. `examples/scenes/` holds finished scenes; `examples/graphs/` holds the block
 graphs that compile down to them.

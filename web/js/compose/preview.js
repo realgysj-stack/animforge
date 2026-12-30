@@ -8,7 +8,7 @@
  */
 
 const TAU = Math.PI * 2;
-const SHAPE_TYPES = ['rect', 'ellipse', 'polygon', 'line'];
+const SHAPE_TYPES = ['rect', 'ellipse', 'polygon', 'line', 'mesh3d'];
 const MAX_PIXEL_RATIO = 2;
 
 const scheduleFrame = typeof requestAnimationFrame === 'function'
@@ -253,6 +253,13 @@ function normalizeLayer(raw, index) {
   if (!('scale' in props)) props.scale = 1;
   if (type === 'rect' && !('radius' in props)) props.radius = 0;
   if (type === 'line' && !('width' in props)) props.width = 1;
+  if (type === 'mesh3d') {
+    if (!('shape' in props)) props.shape = 'cube';
+    if (!('size' in props)) props.size = 220;
+    if (!('rotX' in props)) props.rotX = 0;
+    if (!('rotY' in props)) props.rotY = 0;
+    if (!('rotZ' in props)) props.rotZ = 0;
+  }
   if ('color' in props) props.color = normalizeColor(props.color);
   else props.color = [255, 255, 255, 255];
   return {
@@ -376,6 +383,416 @@ function drawLine(ctx, p, scale) {
   return true;
 }
 
+/* ------------------------------------------------------------- 3D meshes */
+
+/* Mesh layers are real 3D geometry rasterised through the same 2D canvas: the
+ * mesh is rotated, perspective-projected, backface-culled, depth-sorted and
+ * flat-shaded with a key light, a fill light and a fresnel rim. The camera sits
+ * on +Z looking at the origin, so larger z is nearer and faces sort ascending. */
+
+const MESH_SHAPES = ['cube', 'sphere', 'torus', 'cylinder', 'pyramid', 'cone', 'knot', 'plane'];
+const MESH_CACHE = new Map();
+const CAMERA_Z = 3;
+
+function sub3(a, b) {
+  return [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+}
+
+function cross3(a, b) {
+  return [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+}
+
+function dot3(a, b) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+function normalize3(v) {
+  const len = Math.sqrt(dot3(v, v));
+  return len > 1e-9 ? [v[0] / len, v[1] / len, v[2] / len] : [0, 0, 1];
+}
+
+/* Build one face, orienting its normal away from `ref` so every surface points
+ * outwards without hand-checking winding per primitive. */
+function meshFace(verts, idx, ref) {
+  const a = verts[idx[0]];
+  const b = verts[idx[1]];
+  const c = verts[idx[2]];
+  let normal = normalize3(cross3(sub3(b, a), sub3(c, a)));
+  let centre = [0, 0, 0];
+  for (const i of idx) {
+    centre[0] += verts[i][0];
+    centre[1] += verts[i][1];
+    centre[2] += verts[i][2];
+  }
+  centre = [centre[0] / idx.length, centre[1] / idx.length, centre[2] / idx.length];
+  if (dot3(normal, sub3(centre, ref)) < 0) {
+    normal = [-normal[0], -normal[1], -normal[2]];
+    idx = idx.slice().reverse();
+  }
+  return { idx, normal };
+}
+
+function finishMesh(verts, faces) {
+  let reach = 0;
+  for (const v of verts) reach = Math.max(reach, Math.sqrt(dot3(v, v)));
+  const k = reach > 1e-9 ? 1 / reach : 1;
+  return {
+    verts: verts.map((v) => [v[0] * k, v[1] * k, v[2] * k]),
+    faces,
+  };
+}
+
+function buildCube() {
+  const verts = [];
+  for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) verts.push([x, y, z]);
+  const at = (x, y, z) => verts.findIndex((v) => v[0] === x && v[1] === y && v[2] === z);
+  const quads = [
+    [at(-1, -1, -1), at(-1, -1, 1), at(-1, 1, 1), at(-1, 1, -1)],
+    [at(1, -1, -1), at(1, 1, -1), at(1, 1, 1), at(1, -1, 1)],
+    [at(-1, -1, -1), at(1, -1, -1), at(1, -1, 1), at(-1, -1, 1)],
+    [at(-1, 1, -1), at(-1, 1, 1), at(1, 1, 1), at(1, 1, -1)],
+    [at(-1, -1, -1), at(-1, 1, -1), at(1, 1, -1), at(1, -1, -1)],
+    [at(-1, -1, 1), at(1, -1, 1), at(1, 1, 1), at(-1, 1, 1)],
+  ];
+  const faces = [];
+  for (const quad of quads) {
+    const face = meshFace(verts, quad, [0, 0, 0]);
+    if (face) faces.push(face);
+  }
+  return finishMesh(verts, faces);
+}
+
+function buildSphere(nu = 30, nv = 16) {
+  const verts = [];
+  const index = [];
+  for (let i = 0; i < nu; i += 1) {
+    const phi = (i / nu) * TAU;
+    index[i] = [];
+    for (let j = 0; j <= nv; j += 1) {
+      const theta = -Math.PI / 2 + (j / nv) * Math.PI;
+      const r = Math.cos(theta);
+      index[i][j] = verts.length;
+      verts.push([r * Math.cos(phi), Math.sin(theta), r * Math.sin(phi)]);
+    }
+  }
+  const faces = [];
+  for (let i = 0; i < nu; i += 1) {
+    const i2 = (i + 1) % nu;
+    for (let j = 0; j < nv; j += 1) {
+      const quad = [index[i][j], index[i2][j], index[i2][j + 1], index[i][j + 1]];
+      const face = meshFace(verts, quad, [0, 0, 0]);
+      if (face) faces.push(face);
+    }
+  }
+  return finishMesh(verts, faces);
+}
+
+function buildTorus(nu = 34, nv = 14, tube = 0.36) {
+  const verts = [];
+  const index = [];
+  for (let i = 0; i < nu; i += 1) {
+    const u = (i / nu) * TAU;
+    const cu = Math.cos(u);
+    const su = Math.sin(u);
+    index[i] = [];
+    for (let j = 0; j < nv; j += 1) {
+      const v = (j / nv) * TAU;
+      const r = 1 + tube * Math.cos(v);
+      index[i][j] = verts.length;
+      verts.push([r * cu, r * su, tube * Math.sin(v)]);
+    }
+  }
+  const faces = [];
+  for (let i = 0; i < nu; i += 1) {
+    const i2 = (i + 1) % nu;
+    const u = ((i + 0.5) / nu) * TAU;
+    const ring = [Math.cos(u), Math.sin(u), 0];
+    for (let j = 0; j < nv; j += 1) {
+      const j2 = (j + 1) % nv;
+      const quad = [index[i][j], index[i2][j], index[i2][j2], index[i][j2]];
+      const face = meshFace(verts, quad, ring);
+      if (face) faces.push(face);
+    }
+  }
+  return finishMesh(verts, faces);
+}
+
+function buildCylinder(nu = 30) {
+  const verts = [];
+  const top = [];
+  const bottom = [];
+  for (let i = 0; i < nu; i += 1) {
+    const a = (i / nu) * TAU;
+    const x = Math.cos(a);
+    const z = Math.sin(a);
+    bottom.push(verts.length);
+    verts.push([x, -1, z]);
+    top.push(verts.length);
+    verts.push([x, 1, z]);
+  }
+  const faces = [];
+  for (let i = 0; i < nu; i += 1) {
+    const i2 = (i + 1) % nu;
+    const quad = [bottom[i], bottom[i2], top[i2], top[i]];
+    const face = meshFace(verts, quad, [0, 0, 0]);
+    if (face) faces.push(face);
+  }
+  const capTop = meshFace(verts, top.slice(), [0, 3, 0]);
+  if (capTop) faces.push(capTop);
+  const capBottom = meshFace(verts, bottom.slice().reverse(), [0, -3, 0]);
+  if (capBottom) faces.push(capBottom);
+  return finishMesh(verts, faces);
+}
+
+function buildPyramid() {
+  const verts = [
+    [-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1], [0, 1.35, 0],
+  ];
+  const tris = [
+    [0, 1, 4], [1, 2, 4], [2, 3, 4], [3, 0, 4],
+    [0, 3, 2], [0, 2, 1],
+  ];
+  const faces = [];
+  for (const tri of tris) {
+    const face = meshFace(verts, tri, [0, 0, 0]);
+    if (face) faces.push(face);
+  }
+  return finishMesh(verts, faces);
+}
+
+/* Sweeps a tube of `radius` along an arbitrary 3D polyline. Used for the torus
+ * knot, where the frame has to be derived from the curve instead of a circle. */
+function tubeFromCurve(points, radius, nv = 10) {
+  const verts = [];
+  const index = [];
+  const count = points.length;
+  for (let i = 0; i < count; i += 1) {
+    const prev = points[(i - 1 + count) % count];
+    const next = points[(i + 1) % count];
+    const tangent = normalize3(sub3(next, prev));
+    const seed = Math.abs(tangent[1]) > 0.92 ? [1, 0, 0] : [0, 1, 0];
+    const uAxis = normalize3(cross3(seed, tangent));
+    const vAxis = normalize3(cross3(tangent, uAxis));
+    const p = points[i];
+    index[i] = [];
+    for (let j = 0; j < nv; j += 1) {
+      const a = (j / nv) * TAU;
+      const cx = Math.cos(a) * radius;
+      const cy = Math.sin(a) * radius;
+      index[i][j] = verts.length;
+      verts.push([
+        p[0] + uAxis[0] * cx + vAxis[0] * cy,
+        p[1] + uAxis[1] * cx + vAxis[1] * cy,
+        p[2] + uAxis[2] * cx + vAxis[2] * cy,
+      ]);
+    }
+  }
+  const faces = [];
+  for (let i = 0; i < count; i += 1) {
+    const i2 = (i + 1) % count;
+    const mid = points[i];
+    for (let j = 0; j < nv; j += 1) {
+      const j2 = (j + 1) % nv;
+      const quad = [index[i][j], index[i2][j], index[i2][j2], index[i][j2]];
+      const face = meshFace(verts, quad, mid);
+      if (face) faces.push(face);
+    }
+  }
+  return finishMesh(verts, faces);
+}
+
+function buildCone(nu = 30) {
+  const verts = [[0, 1.2, 0]];
+  const ring = [];
+  for (let i = 0; i < nu; i += 1) {
+    const a = (i / nu) * TAU;
+    ring.push(verts.length);
+    verts.push([Math.cos(a), -1, Math.sin(a)]);
+  }
+  const faces = [];
+  for (let i = 0; i < nu; i += 1) {
+    const i2 = (i + 1) % nu;
+    const face = meshFace(verts, [0, ring[i], ring[i2]], [0, 0, 0]);
+    if (face) faces.push(face);
+  }
+  const cap = meshFace(verts, ring.slice().reverse(), [0, -3, 0]);
+  if (cap) faces.push(cap);
+  return finishMesh(verts, faces);
+}
+
+function buildTorusKnot(nu = 96, tube = 0.34) {
+  const points = [];
+  for (let i = 0; i < nu; i += 1) {
+    const u = (i / nu) * TAU;
+    points.push([
+      Math.sin(u) + 2 * Math.sin(2 * u),
+      Math.cos(u) - 2 * Math.cos(2 * u),
+      -Math.sin(3 * u),
+    ]);
+  }
+  return tubeFromCurve(points, tube, 9);
+}
+
+/* A single vertical card facing the camera; handy as a backdrop or billboard. */
+function buildPlane() {
+  const verts = [[-1, -1, 0], [1, -1, 0], [1, 1, 0], [-1, 1, 0]];
+  const face = meshFace(verts, [0, 1, 2, 3], [0, 0, -3]);
+  return finishMesh(verts, face ? [face] : []);
+}
+
+function meshGeometry(shape) {
+  const key = MESH_SHAPES.includes(shape) ? shape : 'cube';
+  if (MESH_CACHE.has(key)) return MESH_CACHE.get(key);
+  let geo;
+  if (key === 'sphere') geo = buildSphere();
+  else if (key === 'torus') geo = buildTorus();
+  else if (key === 'cylinder') geo = buildCylinder();
+  else if (key === 'pyramid') geo = buildPyramid();
+  else if (key === 'cone') geo = buildCone();
+  else if (key === 'knot') geo = buildTorusKnot();
+  else if (key === 'plane') geo = buildPlane();
+  else geo = buildCube();
+  MESH_CACHE.set(key, geo);
+  return geo;
+}
+
+/* Rotation matrix Rz * Ry * Rx for degrees, applied to points and normals. */
+function meshRotation(rxDeg, ryDeg, rzDeg) {
+  const rx = (rxDeg * Math.PI) / 180;
+  const ry = (ryDeg * Math.PI) / 180;
+  const rz = (rzDeg * Math.PI) / 180;
+  const cx = Math.cos(rx);
+  const sx = Math.sin(rx);
+  const cy = Math.cos(ry);
+  const sy = Math.sin(ry);
+  const cz = Math.cos(rz);
+  const sz = Math.sin(rz);
+  return [
+    [cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx],
+    [sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx],
+    [-sy, cy * sx, cy * cx],
+  ];
+}
+
+function applyMat(m, v) {
+  return [
+    m[0][0] * v[0] + m[0][1] * v[1] + m[0][2] * v[2],
+    m[1][0] * v[0] + m[1][1] * v[1] + m[1][2] * v[2],
+    m[2][0] * v[0] + m[2][1] * v[1] + m[2][2] * v[2],
+  ];
+}
+
+const MESH_LIGHTS = [
+  { dir: normalize3([-0.45, 0.72, 0.72]), weight: 1.0 },
+  { dir: normalize3([0.85, -0.1, 0.45]), weight: 0.42 },
+  { dir: normalize3([0.05, 0.35, -0.95]), weight: 0.28 },
+];
+
+const VIEW = [0, 0, 1];
+
+function shadeMeshFace(normal, base, out) {
+  const diffuse = Math.max(0, dot3(normal, MESH_LIGHTS[0].dir)) * MESH_LIGHTS[0].weight
+    + Math.max(0, dot3(normal, MESH_LIGHTS[1].dir)) * MESH_LIGHTS[1].weight
+    + Math.max(0, dot3(normal, MESH_LIGHTS[2].dir)) * MESH_LIGHTS[2].weight;
+  const ambient = 0.17;
+  const lit = ambient + diffuse * 0.78;
+  let spec = 0;
+  for (const light of MESH_LIGHTS) {
+    const half = normalize3([
+      light.dir[0] + VIEW[0],
+      light.dir[1] + VIEW[1],
+      light.dir[2] + VIEW[2],
+    ]);
+    spec += Math.pow(Math.max(0, dot3(normal, half)), 44) * light.weight;
+  }
+  const rim = Math.pow(1 - Math.min(1, Math.max(0, dot3(normal, VIEW))), 3) * 0.42;
+  out[0] = clamp(base[0] * lit + 255 * spec * 0.5 + 120 * rim, 0, 255);
+  out[1] = clamp(base[1] * lit + 255 * spec * 0.5 + 175 * rim, 0, 255);
+  out[2] = clamp(base[2] * lit + 255 * spec * 0.5 + 255 * rim, 0, 255);
+  return out;
+}
+
+function drawMesh3d(ctx, p, scale) {
+  const geo = meshGeometry(p.shape);
+  const size = num(p.size, 220) * scale;
+  if (!(size > 0)) return false;
+  const m = meshRotation(num(p.rotX), num(p.rotY), num(p.rotZ));
+  const verts = geo.verts.map((v) => applyMat(m, v));
+
+  const projected = verts.map((v) => {
+    const depth = CAMERA_Z - v[2];
+    const f = CAMERA_Z / Math.max(0.35, depth);
+    return [v[0] * size * f, -v[1] * size * f, v[2]];
+  });
+
+  const visible = [];
+  const rgb = [0, 0, 0];
+  for (const face of geo.faces) {
+    const normal = applyMat(m, face.normal);
+    const centre = [0, 0, 0];
+    for (const i of face.idx) {
+      centre[0] += verts[i][0];
+      centre[1] += verts[i][1];
+      centre[2] += verts[i][2];
+    }
+    centre[0] /= face.idx.length;
+    centre[1] /= face.idx.length;
+    centre[2] /= face.idx.length;
+    const toCamera = [0 - centre[0], 0 - centre[1], CAMERA_Z - centre[2]];
+    if (dot3(normal, toCamera) <= 0) continue;
+    let depth = 0;
+    for (const i of face.idx) depth += projected[i][2];
+    depth /= face.idx.length;
+    shadeMeshFace(normal, p.color || [255, 255, 255], rgb);
+    visible.push({ depth, idx: face.idx, fill: colorCss([rgb[0], rgb[1], rgb[2]]) });
+  }
+  if (!visible.length) return false;
+  visible.sort((a, b) => a.depth - b.depth);
+
+  /* A soft contact shadow sells the volume: a flattened radial gradient sitting
+   * just under the solid. Skipped for the flat card, where it reads as a smudge. */
+  if (p.shape !== 'plane' && typeof ctx.createRadialGradient === 'function') {
+    const cy = size * 0.95;
+    const rx = size * 0.86;
+    const ry = Math.max(1, size * 0.2);
+    const grad = ctx.createRadialGradient(0, cy, 0, 0, cy, rx);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0.32)');
+    grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.14)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.save();
+    ctx.translate(0, cy);
+    ctx.scale(1, ry / rx);
+    ctx.translate(0, -cy);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, cy, rx, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 0.6;
+  for (const face of visible) {
+    ctx.beginPath();
+    const first = projected[face.idx[0]];
+    ctx.moveTo(first[0], first[1]);
+    for (let i = 1; i < face.idx.length; i += 1) {
+      const pt = projected[face.idx[i]];
+      ctx.lineTo(pt[0], pt[1]);
+    }
+    ctx.closePath();
+    ctx.fillStyle = face.fill;
+    ctx.strokeStyle = face.fill;
+    ctx.fill();
+    ctx.stroke();
+  }
+  return true;
+}
+
 /* Draws one exact frame of an already-normalised scene into any 2D context.
  * The render engine reuses this so an exported frame and the editor preview can
  * never disagree about what the scene looks like. The context is transformed to
@@ -420,6 +837,7 @@ export function drawFrame(ctx, scene, time, width, height) {
     if (layer.type === 'ellipse') drawEllipse(ctx, props, scale);
     else if (layer.type === 'polygon') drawPolygon(ctx, props, scale);
     else if (layer.type === 'line') drawLine(ctx, props, scale);
+    else if (layer.type === 'mesh3d') drawMesh3d(ctx, props, scale);
     else drawRect(ctx, props, scale);
     ctx.restore();
   }

@@ -49,6 +49,15 @@ def track(node_id, property, easing=None):
 
 
 class TestShapeCompilation(unittest.TestCase):
+    def test_mesh3d_is_rejected_with_a_reason(self):
+        node = params_node("m1", "shape.mesh3d", shape="cube", size=200)
+        result = compile_scene(graph([node]))
+        self.assertFalse(result["ok"])
+        self.assertIsNone(result["scene"])
+        messages = " ".join(error["message"] for error in result["errors"])
+        self.assertIn("browser studio", messages)
+        self.assertEqual(result["errors"][0]["node"], "m1")
+
     def test_rect(self):
         result = compile_scene(graph([rect(name="box", radius=6)]))
         self.assertTrue(result["ok"], result["errors"])

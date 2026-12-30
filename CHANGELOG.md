@@ -9,6 +9,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- 3D mesh layers in the web studio. A `mesh3d` layer draws real geometry through the
+  existing canvas renderer: the mesh is rotated, perspective-projected, backface-culled,
+  depth-sorted and flat-shaded with a key light, fill light, specular highlight and a
+  fresnel rim, plus a soft contact shadow under each solid. Primitives are generated at
+  render time and cached per type: cube, sphere, torus, cylinder, pyramid, cone, torus
+  knot and a flat card. `rotX`, `rotY`, `rotZ` and `size` are animatable, so a mesh can
+  tumble, spin or grow on a keyframe track like any other layer. The block palette gains
+  a `shape.mesh3d` node, the agent API accepts and validates `mesh3d` layers, and the
+  `unsupported` refusal for 3D primitives is replaced by the real capability. The Python
+  SDF renderer still draws the 2D primitives only, so 3D layers render in the browser
+  studio and its local WebM/PNG exports.
 - Standalone browser rendering. The studio now falls back to an in-browser engine when
   the API is unreachable, so a static deployment such as GitHub Pages renders instead of
   failing with 404s. The fallback engages only on network failures and 404/501-style

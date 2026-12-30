@@ -8,8 +8,8 @@ const CENTRE_X = SCENE_WIDTH / 2;
 const CENTRE_Y = SCENE_HEIGHT / 2;
 
 const ANIMATABLE = [
-  'color', 'h', 'opacity', 'radius', 'rotation', 'rx', 'ry', 'scale',
-  'w', 'width', 'x', 'x1', 'x2', 'y', 'y1', 'y2',
+  'color', 'h', 'opacity', 'radius', 'rotation', 'rotX', 'rotY', 'rotZ',
+  'rx', 'ry', 'scale', 'size', 'w', 'width', 'x', 'x1', 'x2', 'y', 'y1', 'y2',
 ];
 
 const EASINGS = [
@@ -138,6 +138,21 @@ export const NODE_TYPES = {
     },
   ),
 
+  'shape.mesh3d': shapeDef(
+    'shape.mesh3d',
+    '3D Mesh',
+    'A lit 3D solid (cube, sphere, torus, cylinder, pyramid, cone, torus knot or flat card) with perspective projection, depth sorting and a contact shadow. Animate rotX, rotY and rotZ to tumble it in space.',
+    {
+      shape: choice('cube', 'Primitive', ['cube', 'sphere', 'torus', 'cylinder', 'pyramid', 'cone', 'knot', 'plane'], {
+        help: 'Geometry generated at render time; the mesh is cached per primitive.',
+      }),
+      size: num(220, 'Size', { min: 1, step: 1, help: 'Radius in scene pixels before perspective.' }),
+      rotX: num(0, 'Rotate X', { step: 1, help: 'Degrees around the horizontal axis.' }),
+      rotY: num(0, 'Rotate Y', { step: 1, help: 'Degrees around the vertical axis.' }),
+      rotZ: num(0, 'Rotate Z', { step: 1, help: 'Degrees around the view axis.' }),
+    },
+  ),
+
   'anim.track': {
     type: 'anim.track',
     label: 'Animation Track',
@@ -177,7 +192,7 @@ export const NODE_TYPES = {
 
 /* Palette order: primitives first, then animation wiring, then the sink. */
 export const TOOLBAR_GROUPS = [
-  { id: 'shapes', label: 'Shapes', types: ['shape.rect', 'shape.ellipse', 'shape.polygon', 'shape.line'] },
+  { id: 'shapes', label: 'Shapes', types: ['shape.rect', 'shape.ellipse', 'shape.polygon', 'shape.line', 'shape.mesh3d'] },
   { id: 'anim', label: 'Animation', types: ['anim.track', 'anim.keyframe'] },
   { id: 'output', label: 'Output', types: ['scene.output'] },
 ];

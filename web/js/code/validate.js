@@ -6,11 +6,12 @@
  * collects all errors so one edit round trip fixes as much as possible.
  */
 
-export const SHAPE_TYPES = ['rect', 'ellipse', 'polygon', 'line'];
+export const SHAPE_TYPES = ['rect', 'ellipse', 'polygon', 'line', 'mesh3d'];
 
 export const ANIMATABLE_PROPERTIES = [
   'x', 'y', 'opacity', 'rotation', 'scale', 'radius',
   'w', 'h', 'rx', 'ry', 'width', 'x1', 'y1', 'x2', 'y2', 'color',
+  'rotX', 'rotY', 'rotZ', 'size',
 ];
 
 export const EASING_NAMES = [
@@ -25,6 +26,7 @@ export const GEOMETRY_FIELDS = {
   ellipse: ['rx', 'ry'],
   polygon: [],
   line: ['x1', 'y1', 'x2', 'y2'],
+  mesh3d: [],
 };
 
 function isNumber(value) {
