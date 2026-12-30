@@ -311,8 +311,8 @@ those elements to submodules.
 | `toolbar.js` | `mount(el)` → `{unmount, setBusy(bool)}`; buttons: `#af-compose-run` (compile), `#af-compose-import`, `#af-compose-export`, `#af-compose-example` |
 | `graph.js` | `createGraph(scene?)`, `addNode(graph,type,x,y,params?)`, `removeNode(graph,id)`, `moveNode(graph,id,x,y)`, `addEdge(graph,from,fromPort,to,toPort)`, `removeEdge(graph,id)`, `getNode(graph,id)`, `nodesOfType(graph,type)`, `edgesInto(graph,nodeId,port)`, `topoOrder(graph)`, `cloneGraph(graph)`, `serialize(graph)`, `parseGraph(json)`, `graphStats(graph)` |
 | `node-types.js` | `NODE_TYPES` (map type → def, same shape as catalog), `getType(type)`, `portList(type)`, `defaultParams(type)`, `TOOLBAR_GROUPS` |
-| `editor.js` | `mount(el, opts)` → `{unmount, setGraph(graph), getGraph(), render(), fit(), focusNode(id)}`; pan with middle/space drag, wheel zoom 0.25–2, node drag, click select, shift-click multi-select |
-| `edges.js` | `drawEdges(ctx, graph, view, opts)`, `bezierPath(a, b)`, `hitEdge(graph, view, x, y)`, `EDGE_STYLE` |
+| `editor.js` | `mount(el, opts)` → `{unmount, setGraph(graph), getGraph(), render(), fit(), focusNode(id), getView()}`; renders DOM nodes (`div.af-node`) inside a transformed `div.af-graph__layer` and hands the SVG edge layer (`svg.af-graph__edges`) to `edges.js`; pan with background drag or space-drag, wheel zoom 0.25–2 around the cursor, node drag, click select, shift-click multi-select, Delete removes selected node via `graph.removeNode` |
+| `edges.js` | `edgePath(from, to, opts)`, `renderEdges(svg, graph, layout, opts)`, `EDGE_STYLE`; `from`/`to` are `{x,y}` anchor points, paths are SVG `d` strings with horizontal bezier control points, each path carries `data-edge-id` and class `af-edge` (plus `af-edge--active`) |
 | `palette.js` | `mount(el, opts)` → `{unmount, setFilter(text)}`; lists `TOOLBAR_GROUPS`, emits `palette:add` with `{type}` |
 | `inspector.js` | `mount(el)` → `{unmount, setSelection(id)}`; renders fields for the selected node from `NODE_TYPES`, writes through `graph` helpers and emits `graph:change` |
 | `compile.js` | `compileGraph(graph)` → `{ok, scene, errors, warnings}`; mirrors §7.4 exactly; `validateScene(scene)` → `{ok, errors}` |
@@ -463,3 +463,35 @@ Registry tools added in `tools.py`: `compile_scene_graph`, `estimate_render`,
 Report back to the orchestrator with: files written, the verification command you ran and
 its result, any contract ambiguity you resolved, and anything a reviewer must check. Keep
 it under 12 lines. Do not report success for something you did not run.
+
+## 13. Stage layout classes (normative)
+
+Stage modules must build their top-level layout with these exact container classes so the
+stylesheet can place them. Each container is a plain `<div>` owned by the stage module;
+submodules mount inside them.
+
+Shell (built by `app.js`, styled by `layout.css`): `.app-header`, `.app-brand`,
+`.app-brand__mark`, `.app-brand__name`, `.app-brand__tag`, `.stage-nav`, `.stage-nav__btn`,
+`.stage-nav__btn--active`, `.stage-nav__label`, `.app-header__spacer`, `.app-header__actions`,
+`.server-status`, `.server-status--online`, `.server-status--offline`, `.server-status__dot`,
+`.server-status__text`, `.app-main`, `.stage`, `.stage-loading`, `.stage-loading__spinner`,
+`.stage-error`, `.stage-error__title`, `.stage-error__msg`, `.toast-root`, `.skip-link`.
+
+Compose (`compose.css`): `.af-compose` (grid root), `.af-compose__toolbar`,
+`.af-compose__palette`, `.af-compose__graph`, `.af-compose__inspector`,
+`.af-compose__timeline`, `.af-compose__preview`.
+
+Code (`code.css`): `.af-code` (grid root), `.af-code__toolbar`, `.af-code__sidebar`,
+`.af-code__editor`, `.af-code__output`, `.af-code__status`.
+
+Render (`render.css`): `.af-render` (grid root), `.af-render__toolbar`,
+`.af-render__settings`, `.af-render__main`, `.af-render__side`, `.af-render__history`.
+
+Shared panels (`components.css`): `.af-panel`, `.af-panel__header`, `.af-panel__title`,
+`.af-panel__actions`, `.af-panel__body`, `.af-panel--flush`, `.af-toolbar`, `.af-toolbar__group`,
+`.af-toolbar__spacer`, `.af-badge` (+ `--ok --warn --danger --info`), `.af-kbd`, `.af-mono`,
+`.af-hint`, `.af-divider`.
+
+Responsive behaviour: below 1100px the compose inspector collapses under the graph and the
+render side column stacks; below 820px every stage becomes a single column with the
+timeline scrollable; the stage nav keeps all three tabs visible.

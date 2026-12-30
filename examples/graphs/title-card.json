@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "scene": {
+    "name": "title_card",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "duration": 3,
+    "background": "#0b0f14"
+  },
+  "nodes": [
+    {
+      "id": "kf-card-y-0",
+      "type": "anim.keyframe",
+      "x": 40,
+      "y": 40,
+      "params": {"property": "y", "t": 0, "value": 340}
+    },
+    {
+      "id": "kf-card-y-1",
+      "type": "anim.keyframe",
+      "x": 40,
+      "y": 140,
+      "params": {"property": "y", "t": 0.9, "value": 300, "easing": "back_out"}
+    },
+    {
+      "id": "trk-card-y",
+      "type": "anim.track",
+      "x": 300,
+      "y": 90,
+      "params": {"property": "y", "easing": "linear"}
+    },
+    {
+      "id": "kf-card-opacity-0",
+      "type": "anim.keyframe",
+      "x": 40,
+      "y": 300,
+      "params": {"property": "opacity", "t": 0, "value": 0}
+    },
+    {
+      "id": "kf-card-opacity-1",
+      "type": "anim.keyframe",
+      "x": 40,
+      "y": 400,
+      "params": {"property": "opacity", "t": 0.6, "value": 1, "easing": "cubic_out"}
+    },
+    {
+      "id": "trk-card-opacity",
+      "type": "anim.track",
+      "x": 300,
+      "y": 350,
+      "params": {"property": "opacity", "easing": "linear"}
+    },
+    {
+      "id": "kf-dot-opacity-0",
+      "type": "anim.keyframe",
+      "x": 40,
+      "y": 500,
+      "params": {"property": "opacity", "t": 0.2, "value": 0}
+    },
+    {
+      "id": "kf-dot-opacity-1",
+      "type": "anim.keyframe",
+      "x": 40,
+      "y": 600,
+      "params": {"property": "opacity", "t": 1.1, "value": 1, "easing": "ease_out"}
+    },
+    {
+      "id": "shape-card",
+      "type": "shape.rect",
+      "x": 560,
+      "y": 200,
+      "params": {
+        "name": "card",
+        "x": 640,
+        "y": 300,
+        "w": 520,
+        "h": 180,
+        "radius": 28,
+        "color": "#161b22",
+        "z": 0
+      }
+    },
+    {
+      "id": "shape-dot",
+      "type": "shape.ellipse",
+      "x": 560,
+      "y": 540,
+      "params": {
+        "name": "dot",
+        "x": 470,
+        "y": 300,
+        "rx": 14,
+        "ry": 14,
+        "color": "#3ddc97",
+        "z": 1
+      }
+    },
+    {
+      "id": "scene-out",
+      "type": "scene.output",
+      "x": 860,
+      "y": 300,
+      "params": {}
+    }
+  ],
+  "edges": [
+    {"id": "e-card-y-0", "from": "kf-card-y-0", "fromPort": "out", "to": "trk-card-y", "toPort": "keyframes"},
+    {"id": "e-card-y-1", "from": "kf-card-y-1", "fromPort": "out", "to": "trk-card-y", "toPort": "keyframes"},
+    {"id": "e-card-y-track", "from": "trk-card-y", "fromPort": "out", "to": "shape-card", "toPort": "keyframes"},
+    {"id": "e-card-op-0", "from": "kf-card-opacity-0", "fromPort": "out", "to": "trk-card-opacity", "toPort": "keyframes"},
+    {"id": "e-card-op-1", "from": "kf-card-opacity-1", "fromPort": "out", "to": "trk-card-opacity", "toPort": "keyframes"},
+    {"id": "e-card-op-track", "from": "trk-card-opacity", "fromPort": "out", "to": "shape-card", "toPort": "keyframes"},
+    {"id": "e-dot-op-0", "from": "kf-dot-opacity-0", "fromPort": "out", "to": "shape-dot", "toPort": "keyframes"},
+    {"id": "e-dot-op-1", "from": "kf-dot-opacity-1", "fromPort": "out", "to": "shape-dot", "toPort": "keyframes"},
+    {"id": "e-card-out", "from": "shape-card", "fromPort": "out", "to": "scene-out", "toPort": "layers"},
+    {"id": "e-dot-out", "from": "shape-dot", "fromPort": "out", "to": "scene-out", "toPort": "layers"}
+  ]
+}

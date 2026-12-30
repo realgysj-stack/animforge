@@ -1,0 +1,279 @@
+/* Reset, typography and app-wide primitives. No shell layout lives here. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--af-bg);
+  color: var(--af-text);
+  font-family: var(--af-font-sans);
+  font-size: var(--af-text-md);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+figure,
+blockquote,
+dl,
+dd,
+ul,
+ol,
+pre {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-size: inherit;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+ul,
+ol {
+  padding-inline-start: var(--af-space-4);
+}
+
+[hidden] {
+  display: none;
+}
+
+/* Media defaults: block flow so panels control their own spacing. */
+img,
+picture,
+video,
+canvas,
+svg {
+  display: block;
+  max-inline-size: 100%;
+}
+
+img,
+video {
+  block-size: auto;
+}
+
+svg {
+  flex-shrink: 0;
+}
+
+/* Form controls inherit type and colour instead of the UA's own defaults. */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: inherit;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+textarea {
+  resize: vertical;
+}
+
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--af-font-mono);
+}
+
+/* One ring for every keyboard-reachable control; the token carries the offset. */
+:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  box-shadow: var(--af-focus);
+  border-radius: var(--af-radius-sm);
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+::selection {
+  background: var(--af-accent-soft);
+  color: var(--af-text);
+}
+
+/* Thin scrollbars everywhere; the thumb only gains contrast on hover. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--af-border-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  inline-size: 10px;
+  block-size: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--af-border-strong);
+  border: 2px solid transparent;
+  border-radius: var(--af-radius-sm);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--af-text-mute);
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Keyboard escape hatch: off-canvas until focused. */
+.skip-link {
+  position: fixed;
+  inset-block-start: var(--af-space-2);
+  inset-inline-start: var(--af-space-2);
+  z-index: 90;
+  padding: var(--af-space-2) var(--af-space-4);
+  border: 1px solid var(--af-border-strong);
+  border-radius: var(--af-radius-md);
+  background: var(--af-surface);
+  color: var(--af-text);
+  font-size: var(--af-text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--af-shadow-2);
+  transform: translateY(calc(-100% - var(--af-space-6)));
+  transition: transform var(--af-speed-fast) var(--af-ease);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
+/* Stage placeholders shown by the shell while a module resolves or fails. */
+.stage-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--af-space-3);
+  flex: 1 1 auto;
+  min-block-size: 100%;
+  padding: var(--af-space-6);
+  color: var(--af-text-dim);
+  font-size: var(--af-text-sm);
+}
+
+.stage-loading__spinner {
+  inline-size: 24px;
+  block-size: 24px;
+  border: 2px solid var(--af-border-strong);
+  border-block-start-color: var(--af-accent);
+  border-radius: 50%;
+  animation: af-spin 820ms linear infinite;
+}
+
+@keyframes af-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.stage-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--af-space-3);
+  max-inline-size: 44rem;
+  margin: auto;
+  padding: var(--af-space-5);
+  border: 1px solid var(--af-border);
+  border-inline-start: 3px solid var(--af-danger);
+  border-radius: var(--af-radius-md);
+  background: var(--af-surface);
+  box-shadow: var(--af-shadow-1);
+}
+
+.stage-error__title {
+  font-size: var(--af-text-lg);
+  font-weight: 600;
+  color: var(--af-text);
+}
+
+.stage-error__msg {
+  color: var(--af-text-dim);
+  font-size: var(--af-text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Overlay stack roots. Pointer events stay with the overlay children. */
+.toast-root {
+  position: fixed;
+  inset-block-end: var(--af-space-4);
+  inset-inline-end: var(--af-space-4);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--af-space-2);
+  max-inline-size: min(24rem, calc(100vw - var(--af-space-6)));
+  pointer-events: none;
+}
+
+[id='modal-root'] {
+  position: relative;
+  z-index: 80;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms;
+    animation-iteration-count: 1;
+    transition-duration: 1ms;
+    scroll-behavior: auto;
+  }
+
+  .stage-loading__spinner {
+    animation: none;
+    border-block-start-color: var(--af-accent);
+    opacity: 0.7;
+  }
+
+  .skip-link {
+    transition: none;
+  }
+}

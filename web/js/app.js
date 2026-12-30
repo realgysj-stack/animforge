@@ -7,7 +7,7 @@ import { getState, setState, subscribe } from './core/store.js';
 
 const ROUTES = [
   { id: 'compose', label: 'Compose', hint: 'Blocks and motion', mod: './compose/stage.js' },
-  { id: 'code', label: 'Code', hint: 'Clients in 30 languages', mod: './code/stage.js' },
+  { id: 'code', label: 'Code', hint: 'Clients in 24 languages', mod: './code/stage.js' },
   { id: 'render', label: 'Render', hint: 'Advanced export', mod: './render/stage.js' },
 ];
 

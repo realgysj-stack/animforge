@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "scene": {
+    "name": "logo_reveal",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "duration": 3,
+    "background": "#0b0f14"
+  },
+  "nodes": [
+    {
+      "id": "kf-mark-scale-0",
+      "type": "anim.keyframe",
+      "x": 40,
+      "y": 40,
+      "params": {"property": "scale", "t": 0, "value": 0.3}
+    },
+    {
+      "id": "kf-mark-scale-1",
+      "type": "anim.keyframe",
+      "x": 40,
+      "y": 140,
+      "params": {"property": "scale", "t": 0.8, "value": 1, "easing": "back_out"}
+    },
+    {
+      "id": "trk-mark-scale",
+      "type": "anim.track",
+      "x": 320,
+      "y": 90,
+      "params": {"property": "scale", "easing": "linear"}
+    },
+    {
+      "id": "kf-rule-x2-0",
+      "type": "anim.keyframe",
+      "x": 40,
+      "y": 280,
+      "params": {"property": "x2", "t": 0.6, "value": 700}
+    },
+    {
+      "id": "kf-rule-x2-1",
+      "type": "anim.keyframe",
+      "x": 40,
+      "y": 380,
+      "params": {"property": "x2", "t": 1.6, "value": 1000, "easing": "expo_out"}
+    },
+    {
+      "id": "trk-rule-x2",
+      "type": "anim.track",
+      "x": 320,
+      "y": 330,
+      "params": {"property": "x2", "easing": "linear"}
+    },
+    {
+      "id": "kf-rule-width-0",
+      "type": "anim.keyframe",
+      "x": 40,
+      "y": 520,
+      "params": {"property": "width", "t": 0.5, "value": 0}
+    },
+    {
+      "id": "kf-rule-width-1",
+      "type": "anim.keyframe",
+      "x": 40,
+      "y": 620,
+      "params": {"property": "width", "t": 0.9, "value": 6, "easing": "ease_out"}
+    },
+    {
+      "id": "trk-rule-width",
+      "type": "anim.track",
+      "x": 320,
+      "y": 570,
+      "params": {"property": "width", "easing": "linear"}
+    },
+    {
+      "id": "shape-mark",
+      "type": "shape.polygon",
+      "x": 580,
+      "y": 120,
+      "params": {
+        "name": "mark",
+        "x": 480,
+        "y": 360,
+        "points": [[0, -80], [69, -40], [69, 40], [0, 80], [-69, 40], [-69, -40]],
+        "color": "#58a6ff",
+        "z": 1
+      }
+    },
+    {
+      "id": "shape-rule",
+      "type": "shape.line",
+      "x": 580,
+      "y": 470,
+      "params": {
+        "name": "rule",
+        "x": 0,
+        "y": 0,
+        "x1": 620,
+        "y1": 360,
+        "x2": 700,
+        "y2": 360,
+        "width": 6,
+        "color": "#d29922",
+        "z": 0
+      }
+    },
+    {
+      "id": "scene-out",
+      "type": "scene.output",
+      "x": 880,
+      "y": 300,
+      "params": {}
+    }
+  ],
+  "edges": [
+    {"id": "e-mark-scale-0", "from": "kf-mark-scale-0", "fromPort": "out", "to": "trk-mark-scale", "toPort": "keyframes"},
+    {"id": "e-mark-scale-1", "from": "kf-mark-scale-1", "fromPort": "out", "to": "trk-mark-scale", "toPort": "keyframes"},
+    {"id": "e-mark-scale-track", "from": "trk-mark-scale", "fromPort": "out", "to": "shape-mark", "toPort": "keyframes"},
+    {"id": "e-rule-x2-0", "from": "kf-rule-x2-0", "fromPort": "out", "to": "trk-rule-x2", "toPort": "keyframes"},
+    {"id": "e-rule-x2-1", "from": "kf-rule-x2-1", "fromPort": "out", "to": "trk-rule-x2", "toPort": "keyframes"},
+    {"id": "e-rule-x2-track", "from": "trk-rule-x2", "fromPort": "out", "to": "shape-rule", "toPort": "keyframes"},
+    {"id": "e-rule-width-0", "from": "kf-rule-width-0", "fromPort": "out", "to": "trk-rule-width", "toPort": "keyframes"},
+    {"id": "e-rule-width-1", "from": "kf-rule-width-1", "fromPort": "out", "to": "trk-rule-width", "toPort": "keyframes"},
+    {"id": "e-rule-width-track", "from": "trk-rule-width", "fromPort": "out", "to": "shape-rule", "toPort": "keyframes"},
+    {"id": "e-mark-out", "from": "shape-mark", "fromPort": "out", "to": "scene-out", "toPort": "layers"},
+    {"id": "e-rule-out", "from": "shape-rule", "fromPort": "out", "to": "scene-out", "toPort": "layers"}
+  ]
+}

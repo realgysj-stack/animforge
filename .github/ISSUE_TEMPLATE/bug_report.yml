@@ -1,0 +1,87 @@
+name: Bug report
+description: Report a render, CLI, REST, MCP or scene-parsing bug in AnimForge
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please include a **minimal reproduction**: the smallest
+        scene JSON plus the exact command, request or tool call that shows the problem.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: The actual behaviour, including any wrong output.
+      placeholder: The MP4 renders with the second frame duplicated...
+    validations: {required: true}
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What you expected to happen instead.
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps, ideally from a clean checkout.
+      placeholder: |
+        1. Save the scene JSON below as repro.json
+        2. Run `animforge render repro.json --format mp4 -o out.mp4`
+        3. Open out.mp4
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: "AnimForge version", description: "Output of `animforge --version`.", placeholder: "animforge 0.3.0"}
+    validations: {required: true}
+  - type: input
+    id: python-version
+    attributes: {label: "Python version", description: "Output of `python3 --version`. AnimForge needs 3.9+.", placeholder: "Python 3.11.6"}
+    validations: {required: true}
+  - type: input
+    id: os
+    attributes: {label: "Operating system", placeholder: "macOS 14.5 (arm64), Ubuntu 22.04, Windows 11"}
+    validations: {required: true}
+  - type: dropdown
+    id: interface
+    attributes:
+      label: How was AnimForge run
+      description: Which front door were you using?
+      options:
+        - CLI
+        - REST server
+        - MCP server
+        - Studio
+    validations: {required: true}
+  - type: dropdown
+    id: ffmpeg
+    attributes: {label: "Is ffmpeg available on PATH", description: "MP4, WebM and ProRes need ffmpeg; GIF and APNG do not.", options: ["Yes", "No", "Not sure"]}
+    validations: {required: true}
+  - type: input
+    id: quality-format-backend
+    attributes: {label: "Quality preset, format and backend", description: "The values used, plus `animforge backends` or `animforge encoders` output.", placeholder: "--quality high --format mp4 --backend auto"}
+    validations: {required: true}
+  - type: textarea
+    id: scene
+    attributes:
+      label: Scene or graph JSON
+      description: The minimal scene (or tool/graph JSON) that reproduces the issue.
+      render: json
+    validations: {required: true}
+  - type: textarea
+    id: error-output
+    attributes:
+      label: Error output
+      description: The full traceback, stderr or HTTP response body.
+      render: shell
+    validations: {required: false}
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Confirmations
+      options:
+        - label: I read the README and the relevant docs before filing this.
+          required: true
+        - label: I searched existing issues and did not find a duplicate.
+          required: true

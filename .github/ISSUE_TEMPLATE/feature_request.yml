@@ -1,0 +1,65 @@
+name: Feature request
+description: Suggest a new capability, preset, format or workflow for AnimForge
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        AnimForge deliberately covers motion graphics primitives and nothing it
+        cannot render correctly. Feature requests are welcome, but please explain
+        the problem first, not just the shape of the solution.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What are you trying to do, and what stops you today?
+      placeholder: I render title cards from an agent, and I cannot ...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: What would you like AnimForge to do? Include scene fields, flags or tool names if you have them in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you tried, or other designs you weighed up.
+    validations:
+      required: false
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Which stage does it affect
+      description: Where in the pipeline would this change live?
+      options:
+        - compose (scene authoring and authoring tools)
+        - code (CLI, REST, MCP and plugin surfaces)
+        - render (rasteriser, motion blur, quality presets)
+        - engine (scene parsing, pipeline, export formats, backends)
+        - docs (README, architecture and guides)
+    validations:
+      required: true
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Willing to contribute
+      description: Would you be able to open a pull request for this?
+      options:
+        - "Yes, I can implement this"
+        - "Yes, with guidance"
+        - "No, but I can test it"
+        - "No"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Confirmations
+      options:
+        - label: I searched existing issues and did not find this request already.
+          required: true

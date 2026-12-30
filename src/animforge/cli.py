@@ -151,6 +151,28 @@ def cmd_mcp(args):
     return serve_stdio()
 
 
+def _base_url(host, port):
+    if ":" in host and not host.startswith("["):
+        host = "[%s]" % host
+    return "http://%s:%d" % (host, port)
+
+
+def cmd_web(args):
+    from .server import serve
+    base = _base_url(args.host, args.port)
+    print("studio  %s/" % base)
+    print("api     %s" % base)
+    if not args.no_browser:
+        try:
+            import webbrowser
+            opener = getattr(webbrowser, "open", None)
+            if callable(opener):
+                opener(base + "/")
+        except Exception:
+            pass
+    return serve(host=args.host, port=args.port)
+
+
 def build_parser():
     p = argparse.ArgumentParser(
         prog="animforge",
@@ -197,6 +219,13 @@ def build_parser():
     s.add_argument("--host", default="127.0.0.1")
     s.add_argument("--port", type=int, default=8770)
     s.set_defaults(func=cmd_serve)
+
+    w = sub.add_parser("web", help="run the REST server and open the web studio")
+    w.add_argument("--host", default="127.0.0.1")
+    w.add_argument("--port", type=int, default=8770)
+    w.add_argument("--no-browser", action="store_true",
+                   help="do not open the studio in a browser")
+    w.set_defaults(func=cmd_web)
 
     sub.add_parser("mcp", help="run the MCP stdio server").set_defaults(func=cmd_mcp)
 

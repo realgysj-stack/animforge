@@ -1,0 +1,263 @@
+/* Responsive adaptations for the studio. This file only adjusts layout that other
+   blocks define, so every rule here is scoped to an existing stage or shell class. */
+
+@media (max-width: 1280px) {
+  .af-render {
+    gap: var(--af-space-2);
+    padding: var(--af-space-2);
+  }
+
+  .af-render__history {
+    max-height: 28vh;
+  }
+
+  .af-estimate__grid {
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  }
+
+  .af-compose,
+  .af-code {
+    gap: var(--af-space-2);
+  }
+}
+
+@media (max-width: 1100px) {
+  /* The compose inspector leaves its own column and drops below the graph. Flex is
+     used instead of grid so the collapse does not depend on named grid areas. */
+  .af-compose {
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .af-compose > * {
+    flex: 0 0 auto;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .af-compose__toolbar {
+    order: 1;
+  }
+
+  .af-compose__graph {
+    order: 2;
+    flex: 1 1 auto;
+    min-height: 320px;
+  }
+
+  .af-compose__inspector {
+    order: 3;
+    max-height: 45vh;
+    overflow-y: auto;
+  }
+
+  .af-compose__timeline {
+    order: 4;
+  }
+
+  .af-compose__preview {
+    order: 5;
+  }
+
+  .af-compose__palette {
+    order: 6;
+  }
+
+  /* The render side rail moves under the work column and spans the full width. */
+  .af-render {
+    grid-template-columns: var(--af-panel-w) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'toolbar toolbar'
+      'settings main'
+      'side side'
+      'history history';
+  }
+
+  .af-render__side {
+    max-height: 40vh;
+  }
+
+  .af-render__side .af-estimate__grid {
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  /* Header keeps all three stage tabs visible, so the brand gives ground first. */
+  .app-brand__tag {
+    display: none;
+  }
+
+  .stage-nav {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .stage-nav__btn {
+    flex: 0 1 auto;
+    min-width: 0;
+    padding-inline: var(--af-space-2);
+  }
+
+  .stage-nav__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Every stage collapses to one column and scrolls inside its own section. */
+  .af-render {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas:
+      'toolbar'
+      'main'
+      'settings'
+      'side'
+      'history';
+    height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .af-render__main,
+  .af-render__settings,
+  .af-render__side,
+  .af-render__history {
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: visible;
+  }
+
+  .af-render__settings,
+  .af-render__side {
+    gap: var(--af-space-2);
+  }
+
+  .af-compose__inspector {
+    max-height: none;
+  }
+
+  /* The timeline keeps its natural width and scrolls sideways instead of
+     compressing keyframes past the point of being usable. */
+  .af-compose__timeline {
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+  }
+
+  .af-compose__timeline > * {
+    min-width: 36rem;
+  }
+
+  .af-code {
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .af-code > * {
+    flex: 0 0 auto;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .af-code__editor {
+    flex: 1 1 auto;
+    min-height: 320px;
+  }
+
+  /* Wide tables scroll inside their panel rather than widening the page. */
+  .af-panel__body {
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .af-table {
+    width: 100%;
+    min-width: max-content;
+  }
+
+  .af-render__notice {
+    font-size: var(--af-text-xs);
+  }
+
+  .af-queue__row,
+  .af-format-row {
+    flex-wrap: wrap;
+  }
+
+  /* Touch-sized controls on narrow screens. */
+  .stage button,
+  .stage input,
+  .stage select,
+  .stage textarea,
+  .stage [role='button'],
+  .app-header button {
+    min-height: 32px;
+  }
+
+  .stage button,
+  .stage [role='button'],
+  .app-header button,
+  .stage-nav__btn {
+    min-width: 32px;
+  }
+}
+
+@media (max-width: 560px) {
+  /* With the tag already gone, the brand name is the last thing to fold away. */
+  .app-brand__name {
+    display: none;
+  }
+
+  .server-status__text {
+    display: none;
+  }
+
+  .stage-nav__label {
+    font-size: var(--af-text-xs);
+  }
+
+  .af-render {
+    gap: var(--af-space-2);
+    padding: var(--af-space-2);
+  }
+
+  .af-render__toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .af-estimate__grid {
+    grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  }
+
+  .af-progress__meta {
+    flex-direction: column;
+    gap: var(--af-space-1);
+  }
+
+  .af-report__row {
+    flex-wrap: wrap;
+    gap: var(--af-space-1);
+  }
+
+  .af-report__row > :last-child {
+    text-align: start;
+  }
+
+  .af-target-card {
+    padding: var(--af-space-2);
+  }
+}

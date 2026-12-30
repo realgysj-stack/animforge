@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "scene": {
+    "name": "spinner",
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "duration": 2,
+    "background": "#0b0f14"
+  },
+  "nodes": [
+    {
+      "id": "kf-rotation-0",
+      "type": "anim.keyframe",
+      "x": 40,
+      "y": 60,
+      "params": {"property": "rotation", "t": 0, "value": 0}
+    },
+    {
+      "id": "kf-rotation-1",
+      "type": "anim.keyframe",
+      "x": 40,
+      "y": 160,
+      "params": {"property": "rotation", "t": 2, "value": 720, "easing": "linear"}
+    },
+    {
+      "id": "trk-rotation",
+      "type": "anim.track",
+      "x": 320,
+      "y": 110,
+      "params": {"property": "rotation", "easing": "linear"}
+    },
+    {
+      "id": "shape-ring",
+      "type": "shape.ellipse",
+      "x": 560,
+      "y": 400,
+      "params": {
+        "name": "ring",
+        "x": 640,
+        "y": 360,
+        "rx": 170,
+        "ry": 170,
+        "color": "#1b2430",
+        "z": 0
+      }
+    },
+    {
+      "id": "shape-arc",
+      "type": "shape.polygon",
+      "x": 560,
+      "y": 120,
+      "params": {
+        "name": "arc",
+        "x": 640,
+        "y": 360,
+        "points": [[-75, -130], [-39, -145], [0, -150], [39, -145], [75, -130], [50, -87], [26, -97], [0, -100], [-26, -97], [-50, -87]],
+        "color": "#3ddc97",
+        "z": 1
+      }
+    },
+    {
+      "id": "scene-out",
+      "type": "scene.output",
+      "x": 860,
+      "y": 260,
+      "params": {}
+    }
+  ],
+  "edges": [
+    {"id": "e-rotation-0", "from": "kf-rotation-0", "fromPort": "out", "to": "trk-rotation", "toPort": "keyframes"},
+    {"id": "e-rotation-1", "from": "kf-rotation-1", "fromPort": "out", "to": "trk-rotation", "toPort": "keyframes"},
+    {"id": "e-rotation-track", "from": "trk-rotation", "fromPort": "out", "to": "shape-arc", "toPort": "keyframes"},
+    {"id": "e-ring-out", "from": "shape-ring", "fromPort": "out", "to": "scene-out", "toPort": "layers"},
+    {"id": "e-arc-out", "from": "shape-arc", "fromPort": "out", "to": "scene-out", "toPort": "layers"}
+  ]
+}

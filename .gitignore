@@ -1,14 +1,42 @@
+# Python build artefacts and caches
 *.egg-info/
 *.py[cod]
-.DS_Store
-.pytest_cache/
-.venv/
 __pycache__/
 build/
-demo/
 dist/
-out/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Render output: frames, encodes and scratch files are all regenerable
 renders/
+out/
+demo/
 swarm/manifest.json
 swarm/output/
 swarm/work/
+
+# Editor and OS noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Node tooling, if a contributor uses it for local linting only
+node_modules/
+npm-debug.log*
+
+# Keep authored sources tracked even if a broad pattern above ever matches
+!web/
+!web/**
+!examples/
+!examples/**
+!skills/
+!skills/**
+!plugins/
+!plugins/**

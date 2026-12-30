@@ -1,0 +1,33 @@
+# Files shipped in the source distribution beyond the Python packages.
+# The web studio is plain ES modules and CSS with no build step, so the
+# sources are the artefact: no compiled output to ship.
+include README.md
+include LICENSE
+include pyproject.toml
+
+recursive-include web *.html
+recursive-include web *.css
+recursive-include web *.js
+recursive-include web *.svg
+recursive-include web *.json
+
+recursive-include docs *.md
+recursive-include examples *.json
+recursive-include examples *.md
+recursive-include skills *.md
+recursive-include skills *.json
+recursive-include skills *.py
+recursive-include plugins *.md
+recursive-include plugins *.py
+recursive-include plugins *.json
+recursive-include tests *.py
+
+# Renders and caches are generated locally and never belong in a release.
+global-exclude __pycache__
+global-exclude *.py[cod]
+global-exclude .DS_Store
+prune renders
+prune out
+prune build
+prune dist
+prune node_modules

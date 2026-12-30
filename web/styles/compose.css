@@ -1,0 +1,620 @@
+/* Compose stage: toolbar over palette / graph / inspector, preview docked above the timeline. */
+
+.af-compose {
+  display: grid;
+  grid-template-columns: var(--af-panel-w) minmax(0, 1fr) var(--af-inspector-w);
+  grid-template-rows: auto minmax(0, 1fr) minmax(120px, 22vh) var(--af-timeline-h);
+  grid-template-areas:
+    'toolbar toolbar toolbar'
+    'palette graph inspector'
+    'preview preview preview'
+    'timeline timeline timeline';
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--af-bg);
+  gap: 0;
+}
+
+/* --- Toolbar ------------------------------------------------------------- */
+
+.af-compose__toolbar {
+  grid-area: toolbar;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--af-space-2);
+  min-width: 0;
+  min-height: 44px;
+  padding: var(--af-space-2) var(--af-space-3);
+  background: var(--af-surface);
+  border-bottom: 1px solid var(--af-border);
+}
+
+/* --- Palette ------------------------------------------------------------- */
+
+.af-compose__palette {
+  grid-area: palette;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--af-space-2);
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--af-bg-elev);
+  border-right: 1px solid var(--af-border);
+}
+
+.af-palette__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-1);
+  padding: var(--af-space-1) 0 var(--af-space-3);
+  margin-bottom: var(--af-space-1);
+  border-bottom: 1px solid var(--af-border-subtle);
+}
+
+.af-palette__group:last-child {
+  border-bottom: 0;
+  margin-bottom: 0;
+}
+
+.af-palette__item {
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  padding: var(--af-space-1) var(--af-space-2);
+  font-family: var(--af-font-sans);
+  font-size: var(--af-text-sm);
+  line-height: 1.3;
+  text-align: left;
+  color: var(--af-text-dim);
+  background: var(--af-surface);
+  border: 1px solid transparent;
+  border-radius: var(--af-radius-sm);
+  cursor: pointer;
+  transition:
+    background var(--af-speed-fast) var(--af-ease),
+    border-color var(--af-speed-fast) var(--af-ease),
+    color var(--af-speed-fast) var(--af-ease);
+}
+
+.af-palette__item:hover {
+  color: var(--af-text);
+  background: var(--af-surface-2);
+  border-color: var(--af-border-strong);
+}
+
+.af-palette__item:active {
+  background: var(--af-surface-3);
+}
+
+.af-palette__item:focus-visible {
+  outline: none;
+  box-shadow: var(--af-focus);
+}
+
+/* --- Graph canvas -------------------------------------------------------- */
+
+.af-compose__graph {
+  grid-area: graph;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background-color: var(--af-bg-sunken);
+  /* Two dot layers give a fine grid with a coarser rhythm, all token-drawn. */
+  background-image:
+    radial-gradient(circle at 1px 1px, var(--af-border-strong) 1px, transparent 0),
+    radial-gradient(circle at 1px 1px, var(--af-border-subtle) 1px, transparent 0);
+  background-size:
+    100px 100px,
+    20px 20px;
+  background-position:
+    0 0,
+    0 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.af-compose__graph:active {
+  cursor: grabbing;
+}
+
+/* Pan/zoom happens on this layer, so its origin must stay at the canvas corner. */
+.af-graph__layer {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.af-graph__edges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.af-graph__edges .af-edge {
+  pointer-events: stroke;
+}
+
+.af-graph__hud {
+  position: absolute;
+  right: var(--af-space-3);
+  bottom: var(--af-space-3);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-1);
+  padding: var(--af-space-1);
+  background: var(--af-surface);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-md);
+  box-shadow: var(--af-shadow-1);
+}
+
+.af-graph__hud button:focus-visible {
+  outline: none;
+  box-shadow: var(--af-focus);
+}
+
+.af-compose__hint {
+  display: block;
+  margin: 0;
+  padding: var(--af-space-1) var(--af-space-3);
+  font-family: var(--af-font-sans);
+  font-size: var(--af-text-xs);
+  line-height: 1.4;
+  color: var(--af-text-mute);
+}
+
+/* --- Nodes --------------------------------------------------------------- */
+
+.af-node {
+  --af-node-accent: var(--af-border-strong);
+
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 208px;
+  min-width: 0;
+  padding: 0;
+  font-family: var(--af-font-sans);
+  font-size: var(--af-text-sm);
+  line-height: 1.35;
+  color: var(--af-text);
+  background: var(--af-surface);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-md);
+  box-shadow:
+    var(--af-shadow-2),
+    inset 0 2px 0 0 var(--af-node-accent);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    border-color var(--af-speed-fast) var(--af-ease),
+    box-shadow var(--af-speed-fast) var(--af-ease);
+}
+
+.af-node:hover {
+  border-color: var(--af-border-strong);
+}
+
+.af-node:focus-visible {
+  outline: none;
+  box-shadow:
+    var(--af-shadow-2),
+    var(--af-focus);
+}
+
+.af-node--selected,
+.af-node--selected:hover {
+  border-color: var(--af-accent);
+  box-shadow:
+    var(--af-shadow-2),
+    0 0 0 2px var(--af-accent-soft),
+    inset 0 2px 0 0 var(--af-node-accent);
+}
+
+.af-node--shape {
+  --af-node-accent: var(--af-accent);
+}
+
+.af-node--anim {
+  --af-node-accent: var(--af-info);
+}
+
+.af-node--output {
+  --af-node-accent: var(--af-ok);
+}
+
+/* Dragged cards must track the pointer exactly, so transitions are dropped. */
+.af-node--dragging {
+  z-index: 5;
+  box-shadow:
+    var(--af-shadow-3),
+    inset 0 2px 0 0 var(--af-node-accent);
+  cursor: grabbing;
+  transition: none;
+}
+
+.af-node--multi {
+  outline: 1px dashed var(--af-info);
+  outline-offset: 2px;
+}
+
+.af-node__header {
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-2);
+  min-width: 0;
+  padding: var(--af-space-2) var(--af-space-3);
+}
+
+.af-node__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--af-text-sm);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--af-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.af-node__type {
+  flex: 0 0 auto;
+  max-width: 45%;
+  padding: 0 var(--af-space-1);
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-xs);
+  line-height: 1.5;
+  color: var(--af-node-accent);
+  background: var(--af-bg-sunken);
+  border: 1px solid var(--af-node-accent);
+  border-radius: var(--af-radius-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.af-node__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-1);
+  min-width: 0;
+  padding: var(--af-space-2) var(--af-space-3);
+  font-size: var(--af-text-xs);
+  color: var(--af-text-dim);
+  border-top: 1px solid var(--af-border);
+  border-radius: 0 0 var(--af-radius-md) var(--af-radius-md);
+  max-height: 148px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.af-node__params {
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-xs);
+  line-height: 1.4;
+  color: var(--af-text-dim);
+  list-style: none;
+}
+
+.af-node__params > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Ports --------------------------------------------------------------- */
+
+/* Port rails overlay the card without intercepting drags on its surface. */
+.af-node__ports {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.af-node__ports > * {
+  pointer-events: auto;
+}
+
+/* Kept in flow so stacked groups cannot collapse onto each other. */
+.af-node__port-group {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--af-space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.af-port-label {
+  display: block;
+  min-width: 0;
+  font-family: var(--af-font-sans);
+  font-size: var(--af-text-xs);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--af-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.af-node__port {
+  position: absolute;
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  box-sizing: border-box;
+  background: var(--af-border-strong);
+  border: 1px solid var(--af-surface);
+  border-radius: 50%;
+  cursor: crosshair;
+  transition:
+    background var(--af-speed-fast) var(--af-ease),
+    box-shadow var(--af-speed-fast) var(--af-ease);
+}
+
+.af-node__port--in {
+  left: -5px;
+  top: var(--af-space-4);
+}
+
+.af-node__port--out {
+  right: -5px;
+  top: var(--af-space-4);
+}
+
+.af-node__port--connected {
+  background: var(--af-node-accent);
+}
+
+.af-node__port:hover {
+  background: var(--af-accent-strong);
+  box-shadow: 0 0 0 3px var(--af-accent-soft);
+}
+
+.af-node__port:focus-visible {
+  outline: none;
+  box-shadow: var(--af-focus);
+}
+
+/* --- Edges --------------------------------------------------------------- */
+
+.af-edge {
+  fill: none;
+  stroke: var(--af-border-strong);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* Keeps the stroke visually constant while the editor scales its view. */
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+  transition: stroke var(--af-speed-fast) var(--af-ease);
+}
+
+.af-edge:hover {
+  stroke: var(--af-text-mute);
+}
+
+.af-edge--active {
+  stroke: var(--af-accent);
+  stroke-width: 2;
+}
+
+/* --- Inspector ----------------------------------------------------------- */
+
+.af-compose__inspector {
+  grid-area: inspector;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--af-space-2) 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--af-bg-elev);
+  border-left: 1px solid var(--af-border);
+}
+
+.af-inspector__section {
+  margin: 0;
+  padding: var(--af-space-3);
+  border-bottom: 1px solid var(--af-border-subtle);
+}
+
+.af-inspector__section:last-child {
+  border-bottom: 0;
+}
+
+.af-inspector__title {
+  margin: 0 0 var(--af-space-2);
+  font-family: var(--af-font-sans);
+  font-size: var(--af-text-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--af-text-dim);
+}
+
+/* --- Timeline ------------------------------------------------------------ */
+
+.af-compose__timeline {
+  grid-area: timeline;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--af-bg-elev);
+  border-top: 1px solid var(--af-border);
+}
+
+.af-timeline__ruler {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  min-height: 22px;
+  padding: 0 var(--af-space-3);
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-xs);
+  line-height: 1.2;
+  color: var(--af-text-dim);
+  background: var(--af-surface);
+  border-bottom: 1px solid var(--af-border);
+  overflow: hidden;
+  user-select: none;
+}
+
+.af-timeline__track {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--af-space-2);
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 var(--af-space-3);
+  border-bottom: 1px solid var(--af-border-subtle);
+  background: transparent;
+}
+
+.af-timeline__track--selected {
+  background: var(--af-accent-soft);
+  box-shadow: inset 3px 0 0 0 var(--af-accent);
+}
+
+.af-timeline__keys {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.af-timeline__keys .af-key {
+  pointer-events: auto;
+}
+
+.af-key {
+  position: absolute;
+  /* Vertical centring lives in one property so an inline `top` fully replaces it. */
+  top: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+  background: var(--af-accent);
+  border: 0;
+  /* Clipped diamond keeps keycaps free of transform collisions with layout code. */
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  cursor: grab;
+  transition: background var(--af-speed-fast) var(--af-ease);
+}
+
+.af-key:hover {
+  background: var(--af-accent-strong);
+}
+
+.af-key:active {
+  cursor: grabbing;
+}
+
+.af-key:focus-visible {
+  outline: none;
+  background: var(--af-text);
+  /* clip-path also clips box-shadow, so the ring is drawn outside the shape. */
+  filter: drop-shadow(0 0 3px var(--af-stage-2));
+}
+
+.af-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  width: 1px;
+  background: var(--af-accent);
+}
+
+.af-playhead::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  transform: translateX(-50%);
+  background: var(--af-accent);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.af-timeline__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  padding: var(--af-space-4);
+  font-family: var(--af-font-sans);
+  font-size: var(--af-text-sm);
+  line-height: 1.4;
+  text-align: center;
+  color: var(--af-text-dim);
+}
+
+/* --- Preview ------------------------------------------------------------- */
+
+.af-compose__preview {
+  grid-area: preview;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--af-space-2);
+  overflow: hidden;
+  background: var(--af-bg-sunken);
+  border-top: 1px solid var(--af-border);
+}
+
+/* Letterboxed player: the frame keeps its ratio inside the dark backdrop. */
+.af-compose__preview canvas,
+.af-compose__preview img,
+.af-compose__preview video {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  background: var(--af-bg);
+  border-radius: var(--af-radius-sm);
+  box-shadow: var(--af-shadow-1);
+}
+
+.af-compose__preview canvas {
+  height: auto;
+}
