@@ -1,0 +1,144 @@
+/* Project template picker: a responsive card grid over the block-graph templates. */
+
+.af-templates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-3);
+  min-width: 0;
+  color: var(--af-text);
+}
+
+.af-templates__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--af-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cards are real buttons: the whole card is the pick target, so it needs button
+   resets before any visual styling. */
+.af-templates__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-2);
+  align-items: flex-start;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--af-space-3);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: var(--af-surface);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-md);
+  box-shadow: var(--af-shadow-1);
+  cursor: pointer;
+  transition:
+    border-color var(--af-speed) var(--af-ease),
+    background var(--af-speed) var(--af-ease),
+    transform var(--af-speed) var(--af-ease);
+}
+
+.af-templates__card:hover {
+  background: var(--af-surface-2);
+  border-color: var(--af-border-strong);
+  transform: translateY(-1px);
+}
+
+.af-templates__card:focus-visible {
+  outline: none;
+  box-shadow: var(--af-focus);
+}
+
+.af-templates__card[aria-pressed='true'],
+.af-templates__card--active {
+  background: var(--af-accent-soft);
+  border-color: var(--af-accent);
+}
+
+.af-templates__name {
+  min-width: 0;
+  font-size: var(--af-text-md);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.af-templates__desc {
+  min-width: 0;
+  font-size: var(--af-text-sm);
+  line-height: 1.45;
+  color: var(--af-text-dim);
+  overflow-wrap: anywhere;
+}
+
+.af-templates__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--af-space-1);
+  min-width: 0;
+}
+
+.af-templates__tag {
+  padding: 1px var(--af-space-2);
+  font-size: var(--af-text-xs);
+  line-height: 1.5;
+  color: var(--af-text-dim);
+  background: var(--af-bg-sunken);
+  border: 1px solid var(--af-border-subtle);
+  border-radius: var(--af-radius-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Scene facts sit on one row but are allowed to wrap rather than push the card
+   wider than its column. */
+.af-templates__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--af-space-1) var(--af-space-2);
+  min-width: 0;
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-xs);
+  color: var(--af-text-mute);
+}
+
+.af-templates__meta > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.af-templates__empty {
+  margin: 0;
+  padding: var(--af-space-5) var(--af-space-4);
+  font-size: var(--af-text-sm);
+  color: var(--af-text-mute);
+  text-align: center;
+  background: var(--af-bg-elev);
+  border: 1px dashed var(--af-border);
+  border-radius: var(--af-radius-md);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-templates__card {
+    transition: border-color var(--af-speed) var(--af-ease), background var(--af-speed) var(--af-ease);
+  }
+
+  .af-templates__card:hover {
+    transform: none;
+  }
+}
+
+/* Below tablet the picker stacks to a single column and stops trying to be a grid. */
+@media (max-width: 480px) {
+  .af-templates__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .af-templates__card {
+    padding: var(--af-space-3) var(--af-space-3);
+  }
+}

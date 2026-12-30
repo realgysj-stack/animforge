@@ -358,3 +358,15 @@ body[data-route] {
     transition: none;
   }
 }
+
+/* Local (no server) is a working state, not a failure: the browser engine is serving
+   render requests. The dot stays green like online, and the tooltip explains the limits. */
+.server-status--local {
+  color: var(--af-text);
+  border-color: var(--af-border-strong);
+}
+
+.server-status--local .server-status__dot {
+  background: var(--af-accent, var(--af-ok));
+  box-shadow: 0 0 0 3px var(--af-bg-elev);
+}

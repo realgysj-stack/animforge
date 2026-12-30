@@ -4,6 +4,7 @@
 
 import { el } from '../core/dom.js';
 import { clamp, fmtBytes, fmtDuration, fmtNum, fmtPercent } from '../core/format.js';
+import { downloadBlob } from './report.js';
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const STATUS_TEXT = {
@@ -30,9 +31,24 @@ function percentOf(job) {
   }
 
   const done = num(job.done) ?? num(job.frame) ?? num(job.framesDone);
-  const total = num(job.totalFrames) ?? num(job.frames) ?? num(job.frameCount);
+  const total = num(job.totalFrames) ?? num(job.total) ?? num(job.frames) ?? num(job.frameCount);
   if (done != null && total != null && total > 0) return clamp((done / total) * 100, 0, 100);
   return null;
+}
+
+/* Only a Blob the engine produced is a file; anything else stays unofferable. */
+function blobOf(job) {
+  if (!job || typeof Blob === 'undefined') return null;
+  const result = job.result && typeof job.result === 'object' ? job.result : null;
+  const candidate = (result && result.blob) || job.blob || null;
+  return candidate instanceof Blob ? candidate : null;
+}
+
+function fileNameOf(job) {
+  const result = job && job.result && typeof job.result === 'object' ? job.result : {};
+  const name = result.out || result.output || result.path || '';
+  if (name) return String(name);
+  return 'animforge-render.' + String((job && job.format) || 'bin');
 }
 
 function settingsSummary(settings) {
@@ -84,13 +100,18 @@ export function mount(el_, opts = {}) {
   const settingsEl = el('span', { class: 'af-progress__settings' });
   const elapsedEl = el('span', { class: 'af-progress__elapsed af-mono' });
   const resultEl = el('span', { class: 'af-progress__result' });
+  const downloadBtn = el('button', {
+    class: 'af-progress__download af-btn af-btn--sm af-btn--ghost',
+    type: 'button',
+    hidden: true,
+  }, 'Download');
   const cancelBtn = el('button', {
     class: 'af-progress__cancel',
     type: 'button',
     'aria-label': 'Cancel render',
     hidden: true,
   }, 'Cancel');
-  meta.append(labelEl, statusEl, settingsEl, elapsedEl, resultEl, cancelBtn);
+  meta.append(labelEl, statusEl, settingsEl, elapsedEl, resultEl, downloadBtn, cancelBtn);
   container.append(bar, meta);
   if (root) root.appendChild(container);
 
@@ -173,6 +194,10 @@ export function mount(el_, opts = {}) {
     elapsedEl.textContent = job && start ? elapsedText(start, num(job.endedAt)) : '';
     // A cancel control with nothing behind it would be a dead button.
     cancelBtn.hidden = !onCancel || !(status === 'running' || status === 'queued');
+
+    const blob = status === 'done' ? blobOf(job) : null;
+    downloadBtn.hidden = !blob;
+    if (blob) downloadBtn.setAttribute('aria-label', 'Download ' + (job.label || 'render'));
   }
 
   function adopt(next) {
@@ -188,7 +213,29 @@ export function mount(el_, opts = {}) {
     onCancel(job);
   }
 
+  function handleDownload() {
+    const blob = job ? blobOf(job) : null;
+    if (!blob) return;
+    downloadBlob(blob, fileNameOf(job));
+  }
+
+  /* An engine reporting frames sends only counts, not a job. Merging them into
+     the job in flight keeps one readout instead of replacing it with a blank. */
+  function mergeCounters(next) {
+    if (!job || !next || typeof next !== 'object') return false;
+    if (next.status != null) return false;
+    let merged = false;
+    for (const key of ['frame', 'total', 'percent', 'progress']) {
+      const value = num(next[key]);
+      if (value == null) continue;
+      job[key] = value;
+      merged = true;
+    }
+    return merged;
+  }
+
   cancelBtn.addEventListener('click', handleCancel);
+  downloadBtn.addEventListener('click', handleDownload);
 
   if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
     const media = window.matchMedia(REDUCED_MOTION_QUERY);
@@ -210,6 +257,7 @@ export function mount(el_, opts = {}) {
       if (cleanupMotion) cleanupMotion();
       cleanupMotion = null;
       cancelBtn.removeEventListener('click', handleCancel);
+      downloadBtn.removeEventListener('click', handleDownload);
       if (container.parentNode) container.remove();
     },
     begin(next) {
@@ -219,6 +267,10 @@ export function mount(el_, opts = {}) {
       startTimer();
     },
     update(next) {
+      if (mergeCounters(next)) {
+        paint();
+        return;
+      }
       adopt(next);
       paint();
     },

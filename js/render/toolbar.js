@@ -11,6 +11,7 @@ import { install } from '../core/keys.js';
 import { getState } from '../core/store.js';
 import { mount as mountMenu } from '../ui/menu.js';
 import { attach as attachTip, detach as detachTip } from '../ui/tooltip.js';
+import { isLocal } from './mode.js';
 
 const MENU_GAP = 4;
 const START_HINT = 'Render the current scene (Ctrl/Cmd + Enter)';
@@ -136,6 +137,25 @@ export function mount(el, opts = {}) {
   });
   const targetGroup = h('div', { class: 'af-toolbar__group' }, targetBadge);
 
+  /* Where the work happens. A busy spinner on its own could read as a server job,
+     so local mode says plainly that the browser is doing the rendering. */
+  const modeBadge = h('span', {
+    class: 'af-badge af-badge--ok',
+    role: 'status',
+    'aria-live': 'polite',
+  });
+  const modeGroup = h('div', { class: 'af-toolbar__group', hidden: true }, modeBadge);
+
+  function updateMode() {
+    const local = isLocal();
+    // Hiding the whole group keeps the toolbar spacing unchanged in server mode.
+    modeGroup.hidden = !local;
+    if (!local) return;
+    modeBadge.textContent = 'In this browser';
+    modeBadge.title = 'This render runs in your browser; nothing is sent to a server.';
+    modeBadge.setAttribute('aria-label', 'Renders run in this browser');
+  }
+
   let shownTarget = null;
 
   function updateTarget() {
@@ -245,6 +265,7 @@ export function mount(el, opts = {}) {
 
   root.appendChild(h('div', { class: 'af-toolbar__group' }, startBtn, cancelBtn));
   root.appendChild(targetGroup);
+  root.appendChild(modeGroup);
   root.appendChild(h('div', { class: 'af-toolbar__spacer' }));
   root.appendChild(h('div', { class: 'af-toolbar__group' }, queueBadge, actionsBtn));
   root.appendChild(menuHost);
@@ -254,6 +275,7 @@ export function mount(el, opts = {}) {
   attachTip(actionsBtn, ACTIONS_HINT);
 
   updateTarget();
+  updateMode();
   updateQueue();
   renderBusy();
 
@@ -279,12 +301,16 @@ export function mount(el, opts = {}) {
       const patch = detail && detail.patch ? detail.patch : null;
       if (!patch) {
         updateTarget();
+        updateMode();
         return;
       }
       if (Object.prototype.hasOwnProperty.call(patch, 'render')) updateTarget();
-      if (Object.prototype.hasOwnProperty.call(patch, 'server')) updateTarget();
+      if (Object.prototype.hasOwnProperty.call(patch, 'server')) {
+        updateTarget();
+        updateMode();
+      }
     }),
-    bus.on('server:status', () => updateTarget()),
+    bus.on('server:status', () => { updateTarget(); updateMode(); }),
     bus.on('render:queued', (job) => trackJob(job, 'queued')),
     bus.on('render:progress', (job) => trackJob(job, 'running')),
     bus.on('render:done', (job) => trackJob(job, 'done')),

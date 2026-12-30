@@ -1,0 +1,366 @@
+/* Review annotations panel: note list, comment composer and the frame overlay.
+   Layout is a single flex column so the list scrolls instead of the panel
+   overflowing; colours come from tokens.css only. */
+
+.af-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-3);
+  min-width: 0;
+  height: 100%;
+  padding: var(--af-space-3);
+  color: var(--af-text);
+  font-family: var(--af-font-sans);
+  font-size: var(--af-text-sm);
+}
+
+/* The panel hides list rows and buttons by toggling [hidden], but their own
+   class rules set display (flex / inline-flex) and would win at equal
+   specificity. Scoping the base rule keeps "hidden" honest. */
+.af-review [hidden] {
+  display: none;
+}
+
+.af-review__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--af-space-2);
+  min-width: 0;
+}
+
+.af-review__title {
+  margin: 0;
+  font-size: var(--af-text-md);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.af-review__count {
+  font-variant-numeric: tabular-nums;
+}
+
+.af-review__mark {
+  margin-left: auto;
+}
+
+.af-review__mark[aria-pressed='true'] {
+  border-color: var(--af-accent);
+  background: var(--af-accent-soft);
+  color: var(--af-accent-strong);
+}
+
+/* ------------------------------------------------------------- composer */
+
+.af-review__composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-2);
+  min-width: 0;
+  padding: var(--af-space-3);
+  border: 1px solid var(--af-border);
+  border-radius: var(--af-radius-md);
+  background: var(--af-surface);
+}
+
+.af-review__label {
+  font-size: var(--af-text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--af-text-dim);
+}
+
+.af-review__comment,
+.af-review__select,
+.af-review__tag,
+.af-review__fallback {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--af-space-2);
+  border: 1px solid var(--af-border-strong);
+  border-radius: var(--af-radius-sm);
+  background: var(--af-bg-sunken);
+  color: var(--af-text);
+  font-family: var(--af-font-sans);
+  font-size: var(--af-text-sm);
+  line-height: 1.45;
+}
+
+.af-review__comment {
+  resize: vertical;
+  min-height: 4.5rem;
+}
+
+.af-review__comment::placeholder,
+.af-review__tag::placeholder {
+  color: var(--af-text-dim);
+}
+
+.af-review__comment:hover,
+.af-review__select:hover,
+.af-review__tag:hover {
+  border-color: var(--af-accent);
+}
+
+.af-review__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--af-space-2);
+  min-width: 0;
+}
+
+.af-review__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-1);
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.af-review__status {
+  margin: 0;
+  font-size: var(--af-text-xs);
+  color: var(--af-text-dim);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.af-review__composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--af-space-2);
+  min-width: 0;
+}
+
+.af-review__add {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.af-review__add .af-btn__icon {
+  flex: none;
+}
+
+/* ----------------------------------------------------------------- list */
+
+.af-review__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-2);
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.af-review__note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--af-space-1);
+  min-width: 0;
+  padding: var(--af-space-2);
+  border: 1px solid var(--af-border);
+  border-left: 3px solid var(--af-border-strong);
+  border-radius: var(--af-radius-sm);
+  background: var(--af-surface-2);
+}
+
+.af-review__note--blocker {
+  border-left-color: var(--af-danger);
+}
+
+.af-review__note--major {
+  border-left-color: var(--af-warn);
+}
+
+.af-review__note--minor {
+  border-left-color: var(--af-info);
+}
+
+.af-review__note-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--af-space-1) var(--af-space-2);
+  min-width: 0;
+}
+
+.af-review__time {
+  font-family: var(--af-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.af-review__tag-chip {
+  max-width: 100%;
+  padding: 1px var(--af-space-1);
+  border: 1px solid var(--af-border-strong);
+  border-radius: var(--af-radius-sm);
+  color: var(--af-text-dim);
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.af-review__delete {
+  margin-left: auto;
+  color: var(--af-text-dim);
+}
+
+.af-review__delete:hover {
+  color: var(--af-danger);
+}
+
+.af-review__note-text {
+  margin: 0;
+  min-width: 0;
+  color: var(--af-text);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.af-review__note-region {
+  color: var(--af-text-dim);
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-xs);
+}
+
+.af-review__empty {
+  margin: 0;
+  padding: var(--af-space-4) var(--af-space-2);
+  border: 1px dashed var(--af-border-strong);
+  border-radius: var(--af-radius-sm);
+  color: var(--af-text-dim);
+  text-align: center;
+  line-height: 1.45;
+}
+
+/* -------------------------------------------------------------- actions */
+
+.af-review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--af-space-2);
+  min-width: 0;
+  padding-top: var(--af-space-2);
+  border-top: 1px solid var(--af-border);
+}
+
+.af-review__fallback {
+  font-family: var(--af-font-mono);
+  font-size: var(--af-text-xs);
+  resize: vertical;
+}
+
+.af-review__copy-sink {
+  position: fixed;
+  top: 0;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* -------------------------------------------------------------- overlay */
+
+.af-review__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Pointer events only in mark mode; otherwise the preview keeps its own. */
+.af-review__overlay--mark {
+  pointer-events: auto;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.af-review__regions {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.af-review__region {
+  --af-review-region: var(--af-info);
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid var(--af-review-region);
+  border-radius: 2px;
+  background: transparent;
+  background: color-mix(in srgb, var(--af-review-region) 12%, transparent);
+}
+
+.af-review__region--blocker {
+  --af-review-region: var(--af-danger);
+}
+
+.af-review__region--major {
+  --af-review-region: var(--af-warn);
+}
+
+.af-review__region--minor {
+  --af-review-region: var(--af-info);
+}
+
+.af-review__selection {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px dashed var(--af-accent-strong);
+  border-radius: 2px;
+  background: var(--af-accent-soft);
+}
+
+.af-review__flash {
+  animation: af-review-pulse 420ms var(--af-ease) 2;
+}
+
+@keyframes af-review-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 0 2px var(--af-accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .af-review__flash {
+    animation: none;
+    outline: 2px solid var(--af-accent);
+  }
+}
+
+@media (max-width: 480px) {
+  .af-review {
+    padding: var(--af-space-2);
+  }
+
+  .af-review__fields {
+    flex-direction: column;
+  }
+
+  .af-review__field {
+    flex: 1 1 auto;
+  }
+
+  .af-review__add {
+    flex: 1 1 100%;
+  }
+
+  .af-review__mark {
+    margin-left: 0;
+  }
+}

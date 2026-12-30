@@ -1,7 +1,7 @@
 /* Studio shell: routing, stage mounting, server status. Owned by the core. */
 
 import { bus } from './core/bus.js';
-import { api, ApiError } from './core/api.js';
+import { api, ApiError, apiMode } from './core/api.js';
 import { el, qs, clear } from './core/dom.js';
 import { getState, setState, subscribe } from './core/store.js';
 
@@ -9,6 +9,7 @@ const ROUTES = [
   { id: 'compose', label: 'Compose', hint: 'Blocks and motion', mod: './compose/stage.js' },
   { id: 'code', label: 'Code', hint: 'Clients in 24 languages', mod: './code/stage.js' },
   { id: 'render', label: 'Render', hint: 'Advanced export', mod: './render/stage.js' },
+  { id: 'agent', label: 'Agent', hint: 'Machine-readable control centre', mod: './agent/panel.js' },
 ];
 
 const stages = new Map();
@@ -117,26 +118,39 @@ async function navigate(route, opts = {}) {
   await mountStage(next);
 }
 
-function setServerStatus(online, detail) {
+function setServerStatus(online, detail, mode) {
   const node = qs('#server-status');
   if (!node) return;
+  const local = mode === 'local';
   node.classList.toggle('server-status--online', !!online);
+  node.classList.toggle('server-status--local', local);
   node.classList.toggle('server-status--offline', !online);
   const text = node.querySelector('.server-status__text');
   if (text) text.textContent = detail;
-  node.title = online ? 'AnimForge API reachable' : 'AnimForge API not reachable — start it with: animforge web';
+  if (local) {
+    node.title = 'No AnimForge server is reachable, so rendering runs in this browser. WebM video, PNG frames and PNG stills work here; MP4, GIF and APNG need `animforge web` running locally.';
+  } else {
+    node.title = online ? 'AnimForge API reachable' : 'AnimForge API not reachable — start it with: animforge web';
+  }
 }
 
 async function refreshServer() {
   try {
     const health = await api.health();
+    /* The studio works with no server: health reports mode "local" when the browser
+       engine is serving requests. That is a normal, working state, not an error. */
+    const local = apiMode() === 'local' || (health && health.mode === 'local');
     const version = health && health.version ? String(health.version) : '';
-    setState({ server: { ...getState().server, online: true, version } });
-    setServerStatus(true, version ? 'API ' + version : 'API online');
+    setState({ server: { ...getState().server, online: true, mode: local ? 'local' : 'server', version } });
+    if (local) {
+      setServerStatus(true, 'Browser engine', 'local');
+    } else {
+      setServerStatus(true, version ? 'API ' + version : 'API online');
+    }
     bus.emit('server:status', getState().server);
   } catch (err) {
     const offline = err instanceof ApiError && err.status ? 'API error' : 'API offline';
-    setState({ server: { ...getState().server, online: false } });
+    setState({ server: { ...getState().server, online: false, mode: 'offline' } });
     setServerStatus(false, offline);
     bus.emit('server:status', getState().server);
   }
@@ -149,7 +163,7 @@ function installShortcuts() {
     const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA'
       || target.tagName === 'SELECT' || target.isContentEditable);
     if (typing || evt.metaKey || evt.ctrlKey || evt.altKey) return;
-    const index = ['1', '2', '3'].indexOf(evt.key);
+    const index = ['1', '2', '3', '4'].indexOf(evt.key);
     if (index >= 0) {
       evt.preventDefault();
       navigate(ROUTES[index].id);

@@ -7,6 +7,9 @@ import { bus } from '../core/bus.js';
 import { getState, setPath, subscribe } from '../core/store.js';
 import { mount as mountField } from '../ui/field.js';
 import { mount as mountSlider } from '../ui/slider.js';
+import { isLocal, currentMode } from './mode.js';
+import { onModeChange } from '../core/api.js';
+import { capabilities as localCapabilities } from '../core/local/engine.js';
 
 /* Mirrors QUALITY_PRESETS in src/animforge/quality.py; `crf` mirrors
    CRF_BY_PRESET in src/animforge/exporters.py so a cleared CRF override can
@@ -193,14 +196,25 @@ export function mount(host) {
     type: 'select',
     value: render().format,
     options: FORMAT_IDS.map((id) => ({ value: id, label: FORMAT_LABELS[id] })),
-    help: 'Availability follows the server encoder probe. PNG sequences may omit the output path.',
+    help: 'Availability follows the encoder probe for this studio; formats it cannot export are disabled.',
     onChange: (value) => apply({ format: value }),
   });
   disposers.push(() => formatField.unmount());
 
+  /* In the browser the renderer writes WebM and PNG only; the rest need the
+     server. Offer that honestly instead of letting a supported-looking format
+     fail at render time. */
+  function browserFormats() {
+    if (!isLocal()) return null;
+    const list = localCapabilities && Array.isArray(localCapabilities.formats)
+      ? localCapabilities.formats : null;
+    return list ? new Set(list.map((item) => String(item).toLowerCase())) : null;
+  }
+
   function refreshFormatOptions() {
     const select = qs('select.af-select', formatHost);
     if (!select) return;
+    const localSet = browserFormats();
     const encoders = getState().server.encoders || [];
     const byFormat = new Map();
     for (const row of encoders) {
@@ -211,6 +225,14 @@ export function mount(host) {
     for (const option of Array.from(select.querySelectorAll('option'))) {
       const row = byFormat.get(String(option.value).toLowerCase());
       const base = FORMAT_LABELS[option.value] || option.value.toUpperCase();
+      if (localSet && !localSet.has(String(option.value).toLowerCase())) {
+        option.textContent = base + ' — needs the server';
+        option.disabled = true;
+        if (option.value === selected) {
+          blocked = { base, row: { detail: 'the browser renderer only writes WebM and PNG' } };
+        }
+        continue;
+      }
       if (row && row.available === false) {
         option.textContent = base + ' — unavailable';
         option.disabled = true;
@@ -221,8 +243,17 @@ export function mount(host) {
       }
     }
     if (blocked) {
-      formatNote.textContent = blocked.base + ' is unavailable on this server: '
+      formatNote.textContent = blocked.base + ' cannot be exported here: '
         + (blocked.row.detail || 'no matching encoder');
+      formatNote.hidden = false;
+      // Move off a format that cannot work, so the next Render is not a dead end.
+      const fallback = Array.from(select.querySelectorAll('option'))
+        .find((option) => !option.disabled);
+      if (localSet && fallback && !Object.is(fallback.value, selected)) {
+        apply({ format: fallback.value });
+      }
+    } else if (localSet) {
+      formatNote.textContent = 'This browser writes WebM and PNG; every other format needs the AnimForge server.';
       formatNote.hidden = false;
     } else {
       formatNote.hidden = true;
@@ -353,6 +384,7 @@ export function mount(host) {
   /* ---------- store mirroring ---------- */
   const last = { ...render() };
   let lastEncoders = getState().server.encoders;
+  let lastMode = currentMode();
   let lastBackends = getState().server.backends;
   let lastScene = getState().scene;
 
@@ -387,6 +419,14 @@ export function mount(host) {
       if (fpsEntry && getState().render.fps == null) paintOverride(fpsEntry);
     }
 
+    /* The API probe settles asynchronously, so the format menu has to notice
+       when the studio turns local rather than only when its state changes. */
+    const mode = currentMode();
+    if (!Object.is(mode, lastMode)) {
+      lastMode = mode;
+      refreshFormatOptions();
+    }
+
     const server = getState().server;
     if (!Object.is(server.encoders, lastEncoders)) {
       lastEncoders = server.encoders;
@@ -399,6 +439,9 @@ export function mount(host) {
   }
 
   disposers.push(subscribe(sync));
+  // The probe can settle between renders, so follow it directly as well.
+  const offMode = onModeChange(() => refreshFormatOptions());
+  if (typeof offMode === 'function') disposers.push(offMode);
 
   refreshFormatOptions();
   refreshBackendNote();
@@ -428,7 +471,9 @@ export function mount(host) {
       errors.push({ field: 'jobs', message: 'Jobs must be between 1 and 64.' });
     }
     const out = typeof settings.out === 'string' ? settings.out.trim() : '';
-    if (settings.format !== 'png' && out === '') {
+    /* A browser render downloads to the user's machine and writes no server path,
+       so requiring one there would block a render that can work. */
+    if (settings.format !== 'png' && out === '' && !isLocal()) {
       errors.push({
         field: 'out',
         message: 'Output path is required for ' + (FORMAT_LABELS[settings.format] || settings.format) + ' exports.',

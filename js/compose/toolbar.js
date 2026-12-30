@@ -187,6 +187,21 @@ export function mount(el, opts = {}) {
     },
   });
 
+  /* --- Templates --------------------------------------------------------- */
+
+  /* The toolbar only emits intent; the stage owns the picker and the graph
+     replacement, so the toolbar stays free of graph state. */
+  const templatesBtn = h('button', {
+    id: 'af-compose-templates',
+    class: 'af-btn af-btn--sm',
+    type: 'button',
+    title: 'Start from a project template',
+    'aria-label': 'Start from a project template',
+    on: { click: () => { bus.emit('compose:templates'); } },
+  },
+  h('span', { class: 'af-btn__icon' }, icon('spark', 14)),
+  h('span', { class: 'af-btn__label', text: 'Templates' }));
+
   function openExamples() {
     if (examples.length === 0 || exampleBtn.disabled) return;
     const rect = exampleBtn.getBoundingClientRect();
@@ -294,7 +309,7 @@ export function mount(el, opts = {}) {
   /* --- Wiring ----------------------------------------------------------- */
 
   root.appendChild(
-    h('div', { class: 'af-toolbar__group' }, runBtn, importBtn, exportBtn, exampleBtn, fileInput)
+    h('div', { class: 'af-toolbar__group' }, runBtn, importBtn, exportBtn, exampleBtn, templatesBtn, fileInput)
   );
   root.appendChild(h('div', { class: 'af-toolbar__group' }, undoBtn, redoBtn));
   root.appendChild(h('div', { class: 'af-toolbar__spacer' }));

@@ -266,7 +266,7 @@ function normalizeLayer(raw, index) {
   };
 }
 
-function normalizeScene(raw) {
+export function normalizeScene(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const layers = Array.isArray(raw.layers) ? raw.layers : [];
   const normalized = [];
@@ -376,6 +376,57 @@ function drawLine(ctx, p, scale) {
   return true;
 }
 
+/* Draws one exact frame of an already-normalised scene into any 2D context.
+ * The render engine reuses this so an exported frame and the editor preview can
+ * never disagree about what the scene looks like. The context is transformed to
+ * letterbox the scene inside width x height and left with its alpha restored. */
+export function drawFrame(ctx, scene, time, width, height) {
+  if (!ctx || !scene || !Array.isArray(scene.layers)) return false;
+  const cw = Math.max(1, Math.round(num(width, 1)));
+  const ch = Math.max(1, Math.round(num(height, 1)));
+  const fit = Math.min(cw / scene.width, ch / scene.height);
+  if (!Number.isFinite(fit) || fit <= 0) return false;
+  const offsetX = (cw - scene.width * fit) / 2;
+  const offsetY = (ch - scene.height * fit) / 2;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.setTransform(fit, 0, 0, fit, offsetX, offsetY);
+
+  const bg = scene.background;
+  ctx.globalAlpha = clamp(num(bg[3], 255) / 255, 0, 1);
+  ctx.fillStyle = colorCss(bg);
+  ctx.fillRect(0, 0, scene.width, scene.height);
+  ctx.globalAlpha = 1;
+
+  const t = Number.isFinite(time) ? time : 0;
+  for (const layer of scene.layers) {
+    const props = sampleLayer(layer, t);
+    const opacity = clamp(num(props.opacity, 1), 0, 1);
+    if (opacity <= 0) continue;
+    const color = normalizeColor(props.color);
+    const alpha = opacity * clamp(num(color[3], 255) / 255, 0, 1);
+    if (alpha <= 0) continue;
+    const scale = num(props.scale, 1);
+    if (!(scale > 0)) continue;
+
+    ctx.save();
+    ctx.translate(num(props.x), num(props.y));
+    const rotation = num(props.rotation);
+    if (rotation) ctx.rotate((rotation * Math.PI) / 180);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = colorCss(color);
+    ctx.strokeStyle = colorCss(color);
+    if (layer.type === 'ellipse') drawEllipse(ctx, props, scale);
+    else if (layer.type === 'polygon') drawPolygon(ctx, props, scale);
+    else if (layer.type === 'line') drawLine(ctx, props, scale);
+    else drawRect(ctx, props, scale);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  return true;
+}
+
 /* ----------------------------------------------------------------- mount */
 
 export function mount(el, opts = {}) {
@@ -424,44 +475,7 @@ export function mount(el, opts = {}) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cw, ch);
     if (!scene) return;
-
-    const fit = Math.min(cw / scene.width, ch / scene.height);
-    if (!Number.isFinite(fit) || fit <= 0) return;
-    const offsetX = (cw - scene.width * fit) / 2;
-    const offsetY = (ch - scene.height * fit) / 2;
-    ctx.setTransform(fit, 0, 0, fit, offsetX, offsetY);
-
-    const bg = scene.background;
-    ctx.globalAlpha = clamp(num(bg[3], 255) / 255, 0, 1);
-    ctx.fillStyle = colorCss(bg);
-    ctx.fillRect(0, 0, scene.width, scene.height);
-    ctx.globalAlpha = 1;
-
-    const t = Number.isFinite(time) ? time : 0;
-    for (const layer of scene.layers) {
-      const props = sampleLayer(layer, t);
-      const opacity = clamp(num(props.opacity, 1), 0, 1);
-      if (opacity <= 0) continue;
-      const color = normalizeColor(props.color);
-      const alpha = opacity * clamp(num(color[3], 255) / 255, 0, 1);
-      if (alpha <= 0) continue;
-      const scale = num(props.scale, 1);
-      if (!(scale > 0)) continue;
-
-      ctx.save();
-      ctx.translate(num(props.x), num(props.y));
-      const rotation = num(props.rotation);
-      if (rotation) ctx.rotate((rotation * Math.PI) / 180);
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = colorCss(color);
-      ctx.strokeStyle = colorCss(color);
-      if (layer.type === 'ellipse') drawEllipse(ctx, props, scale);
-      else if (layer.type === 'polygon') drawPolygon(ctx, props, scale);
-      else if (layer.type === 'line') drawLine(ctx, props, scale);
-      else drawRect(ctx, props, scale);
-      ctx.restore();
-    }
-    ctx.globalAlpha = 1;
+    drawFrame(ctx, scene, time, cw, ch);
   }
 
   function tick(stamp) {

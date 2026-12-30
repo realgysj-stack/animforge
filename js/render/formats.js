@@ -7,6 +7,7 @@ import { bus } from '../core/bus.js';
 import { clear, el } from '../core/dom.js';
 import { mount as mountEmpty } from '../ui/empty.js';
 import { mount as mountTable } from '../ui/table.js';
+import { currentMode, isLocal, looksOffline } from './mode.js';
 
 const CACHE_TTL_MS = 60000;
 
@@ -14,6 +15,17 @@ let cache = null; // { at: number, rows: [] }
 
 function asText(value) {
   return value == null ? '' : String(value);
+}
+
+/* A static host answers /encoders with 404 HTML, which says nothing about
+   encoders; name the real reason instead of passing that text through. */
+function errorText(err) {
+  if (looksOffline(err) && currentMode() !== 'server') {
+    return 'The encoder list comes from the AnimForge API, which is not running here. '
+      + 'Renders use the formats this browser can export; start the API with animforge web '
+      + 'to see per-encoder availability.';
+  }
+  return err && err.message ? String(err.message) : 'Request failed.';
 }
 
 function normaliseRow(raw) {
@@ -25,7 +37,9 @@ function normaliseRow(raw) {
     // A payload that omits the flag is treated as usable; only an explicit
     // false disables a format.
     available: source.available === undefined ? true : Boolean(source.available),
-    detail: asText(source.detail),
+    // The API names the why of an unavailable encoder 'detail'; 'reason' is the
+    // same field under the older name, so both are read.
+    detail: asText(source.detail) || asText(source.reason),
     description: asText(source.description),
   };
 }
@@ -171,8 +185,14 @@ export function mount(root) {
     });
   }
 
-  function showRows(list) {
+  function showRows(list, local) {
     disposeViews();
+    if (local) {
+      panel.appendChild(el('p', {
+        class: 'af-hint',
+        text: 'These formats are exported by this browser; no server encoder probe was run.',
+      }));
+    }
     const holder = el('div', { class: 'af-formats__table' });
     panel.appendChild(holder);
     tableView = mountTable(holder, {
@@ -198,7 +218,7 @@ export function mount(root) {
     const current = token;
 
     if (!force && cache && Date.now() - cache.at < CACHE_TTL_MS) {
-      if (cache.rows.length) showRows(cache.rows.slice());
+      if (cache.rows.length) showRows(cache.rows.slice(), cache.local);
       else showEmpty();
       return Promise.resolve();
     }
@@ -209,13 +229,15 @@ export function mount(root) {
         const payload = await api.encoders();
         if (disposed || current !== token) return;
         const rows = rowsFrom(payload);
-        cache = { at: Date.now(), rows: rows.slice() };
-        if (rows.length) showRows(rows);
+        /* The static capability catalogue carries no mode field, so the live mode is
+           the reliable signal that these rows came from this browser. */
+        const local = Boolean(payload && payload.mode === 'local') || isLocal();
+        cache = { at: Date.now(), rows: rows.slice(), local };
+        if (rows.length) showRows(rows, local);
         else showEmpty();
       } catch (err) {
         if (disposed || current !== token) return;
-        const message = err && err.message ? err.message : 'Request failed.';
-        showError(message);
+        showError(errorText(err));
       }
     })();
     inflight = run;
